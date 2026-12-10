@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>All Funds Overview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500&family=Noto+Serif+Thai:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<style>
+:root{
+  --bg:#f6f1e9; --fg:#2b2620; --muted:#7a6f62; --line:#e2dacd; --rule:#2b2620;
+  --good:#006300; --bad:#8e2626;
+  --c0:#d97757; --c1:#3d3929; --ref:#a39a8c; --grid:#e8e1d5; --pop:#ffffff; --popline:#e2dacd;
+  --serif:"Source Serif 4","Noto Serif Thai",Georgia,serif;
+  --sans:"IBM Plex Sans Thai",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --s-cap:12.5px; --s-body:15px; --s-head:19px; --s-title:28px;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#14110d; --fg:#f0efec; --muted:#9a948b; --line:#2e2a24; --rule:#f0efec;
+    --good:#2fbf4f; --bad:#ec7e7e;
+    --c0:#e08363; --c1:#c9c2b3; --ref:#6f695f; --grid:#25211b; --pop:#221d17; --popline:#3a342c;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg)}
+body{font-family:var(--sans);font-size:var(--s-body);line-height:1.5;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1120px;margin:0 auto;padding:40px 28px 64px;display:flex;flex-direction:column;gap:44px;container-type:inline-size}
+.num{font-variant-numeric:tabular-nums}
+.up{color:var(--good)} .down{color:var(--bad)}
+
+.mast{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;border-bottom:2px solid var(--rule);padding-bottom:10px}
+h1{font-family:var(--serif);font-weight:400;font-size:var(--s-title);margin:0;letter-spacing:-.01em}
+.dateline{font-size:var(--s-cap);color:var(--muted)}
+.lede{font-family:var(--serif);font-size:16.5px;line-height:1.75;max-width:78ch;margin:16px 0 0}
+.lede b{font-weight:400;border-bottom:1px solid var(--line)}
+
+.eyebrow{font-size:var(--s-cap);color:var(--muted);letter-spacing:.02em}
+.hero-num{font-family:var(--serif);font-weight:400;font-size:72px;line-height:1;letter-spacing:-.02em;margin-top:8px;white-space:nowrap}
+.hero-sub{font-size:var(--s-cap);color:var(--muted);margin-top:12px}
+.hero-sub span{color:var(--fg)}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line)}
+.figs.first{margin-top:28px}
+.fig{padding:14px 16px 14px 0;border-bottom:1px solid var(--line);min-width:0}
+.fig+.fig{padding-left:16px;border-left:1px solid var(--line)}
+.fig-l{font-size:var(--s-cap);color:var(--muted)}
+.fig-v{font-family:var(--serif);font-size:var(--s-head);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.sec{border-top:1px solid var(--rule);padding-top:10px;min-width:0}
+.sec-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+h2{font-family:var(--serif);font-weight:400;font-size:var(--s-head);margin:0}
+.dek{font-size:var(--s-cap);color:var(--muted);margin:2px 0 0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:56px 40px}
+
+.range{display:flex;gap:16px}
+.range button{font:inherit;font-size:var(--s-cap);padding:2px 0;border:0;border-bottom:1px solid transparent;background:none;color:var(--muted);cursor:pointer}
+.range button[aria-pressed="true"]{color:var(--fg);border-bottom-color:var(--fg)}
+.range button:focus-visible{outline:2px solid var(--c0);outline-offset:3px}
+
+.chart{position:relative;margin-top:14px;min-height:260px}
+.chart svg{display:block}
+.axis text{fill:var(--muted);font-size:11.5px;font-family:var(--sans)}
+.gl line{stroke:var(--grid)}
+.refl{stroke:var(--ref);stroke-dasharray:3 3}
+.guide{stroke:var(--muted);stroke-opacity:.5}
+.endlab{font-size:12px;font-family:var(--sans)}
+.tip{position:absolute;pointer-events:none;background:var(--pop);border:1px solid var(--popline);box-shadow:0 6px 18px rgba(0,0,0,.08);padding:6px 9px;font-size:12px;white-space:nowrap;z-index:2;opacity:0;font-variant-numeric:tabular-nums}
+.tip .d{color:var(--muted);margin-bottom:2px}
+.tip b{font-weight:500}
+.legend{display:flex;gap:16px;font-size:var(--s-cap);color:var(--muted);margin-top:2px}
+.sw{display:inline-block;width:10px;height:2px;margin-right:6px;vertical-align:3px}
+
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.cmp{margin-top:14px}
+.cmp th,.cmp td{padding:9px 0;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.cmp th:first-child,.cmp td:first-child{text-align:left;color:var(--muted);font-size:var(--s-cap)}
+.cmp thead th{font-size:var(--s-cap);color:var(--muted);font-weight:500;border-bottom:1px solid var(--rule)}
+.cmp td{font-family:var(--serif);font-size:16px}
+.tablewrap{overflow-x:auto;margin-top:14px}
+.recent{font-size:13px}
+.recent th,.recent td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.recent th:first-child,.recent td:first-child{text-align:left;padding-left:0}
+.recent th:last-child,.recent td:last-child{padding-right:0}
+.recent thead th{color:var(--muted);font-weight:500;border-bottom:1px solid var(--rule)}
+
+.foot{border-top:1px solid var(--line);padding-top:10px;font-size:var(--s-cap);color:var(--muted);display:flex;flex-direction:column;gap:10px}
+.foot summary{cursor:pointer}
+.foot ul{margin:6px 0 0;padding-left:1.2em;line-height:1.75}
+.foot-row{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.linkbtn{font:inherit;color:var(--fg);background:none;border:0;border-bottom:1px solid var(--line);padding:0;cursor:pointer}
+.linkbtn:hover{border-bottom-color:var(--fg)}
+
+.setup{border-top:2px solid var(--rule);padding-top:14px;max-width:70ch}
+.setup ol{line-height:1.9;padding-left:1.3em}
+.setup code{font-size:13px;background:var(--line);padding:1px 5px}
+.err{color:var(--bad);font-size:var(--s-cap)}
+.empty{color:var(--muted);font-size:var(--s-cap);padding:16px 0;margin:0}
+.loading .fill{color:var(--muted)}
+[hidden]{display:none!important}
+
+@container (max-width: 760px){
+  .figs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fig:nth-child(odd){padding-left:0;border-left:0}
+  .two{grid-template-columns:minmax(0,1fr)}
+  .hero-num{font-size:54px}
+}
+@media (max-width: 480px){ .wrap{padding:28px 18px 48px} }
+</style>
+</head>
+<body>
+<div class="wrap loading" id="app">
+
+  <header>
+    <div class="mast">
+      <h1 id="title">All Funds Overview</h1>
+      <span class="dateline">ข้อมูล ณ <span class="fill" data-k="date">—</span></span>
+    </div>
+    <p class="lede" id="lede">มูลค่าในพอร์ตของทุกกองทุนอยู่ที่ <b class="fill num" data-k="total" data-f="usd">—</b> จากเงินลงทุน <b class="fill num" data-k="investment" data-f="usd">—</b> แต่กองทุนจ่ายปันผลคืนไปแล้ว <b class="fill num" data-k="dividends" data-f="usd">—</b> เมื่อนับรวมกัน นักลงทุนได้มูลค่ากลับมา <b class="fill num" data-k="totalWithDiv" data-f="usd">—</b> หรือผลตอบแทนรวม <b class="fill num" data-k="totalPct" data-f="pct">—</b></p>
+  </header>
+
+  <section class="setup" id="setup" hidden>
+    <h2>เชื่อมข้อมูลจาก Google Sheets</h2>
+    <ol>
+      <li>เปิดชีต ALL FUNDS OVERVIEW → Extensions → Apps Script แล้ววางโค้ดจากไฟล์ <code>Code.gs</code></li>
+      <li>Deploy → New deployment → Web app · Execute as: Me · Who has access: Anyone</li>
+      <li>คัดลอก Web app URL (ลงท้ายด้วย <code>/exec</code>) มาวางใน <code>CONFIG.JSON_URL</code> ในไฟล์นี้ หรือเปิดหน้าเว็บด้วย <code>?json=ลิงก์</code></li>
+    </ol>
+    <p class="dek">หรือเลือกไฟล์ CSV ที่ดาวน์โหลดจากแท็บนั้น (File → Download → CSV) ข้อมูลจะอ่านในเครื่องคุณเท่านั้น</p>
+    <p><input type="file" accept=".csv,text/csv" id="file-setup"></p>
+    <p class="err" id="setup-err" hidden></p>
+  </section>
+
+  <div id="content" class="content" style="display:flex;flex-direction:column;gap:44px">
+    <section id="headline">
+      <div class="eyebrow">ผลตอบแทนรวม รวมปันผลที่จ่ายแล้ว</div>
+      <div class="hero-num num fill" data-k="totalPct" data-f="pct" data-tone="1">—</div>
+      <div class="hero-sub">ไม่รวมปันผล <span class="fill num" data-k="pct" data-f="pct">—</span> · มูลค่าในพอร์ตเปลี่ยนจากวันก่อน <span class="fill num" data-k="dayChangePct" data-f="spct" data-tone="1">—</span></div>
+
+      <div class="figs first">
+        <div class="fig"><div class="fig-l">มูลค่า + ปันผล</div><div class="fig-v num fill" data-k="totalWithDiv" data-f="usd">—</div></div>
+        <div class="fig"><div class="fig-l">มูลค่าในพอร์ต</div><div class="fig-v num fill" data-k="total" data-f="usd">—</div></div>
+        <div class="fig"><div class="fig-l">ปันผลที่จ่ายแล้ว</div><div class="fig-v num fill" data-k="dividends" data-f="usd">—</div></div>
+        <div class="fig"><div class="fig-l">เงินลงทุน</div><div class="fig-v num fill" data-k="investment" data-f="usd">—</div></div>
+      </div>
+      <div class="figs">
+        <div class="fig"><div class="fig-l">มูลค่าเหรียญที่ถือ</div><div class="fig-v num fill" data-k="stock" data-f="usd">—</div></div>
+        <div class="fig"><div class="fig-l">เงินสดในมือ</div><div class="fig-v num fill" data-k="cash" data-f="usd" data-tone="1">—</div></div>
+        <div class="fig"><div class="fig-l">ปันผล ÷ เงินลงทุน</div><div class="fig-v num fill" data-k="divShare" data-f="pct">—</div></div>
+        <div class="fig"><div class="fig-l">Fear &amp; Greed</div><div class="fig-v num fill" data-k="fg" data-f="int">—</div></div>
+      </div>
+    </section>
+
+    <section class="sec" id="trends">
+      <div class="sec-h">
+        <div>
+          <h2>มูลค่าเทียบเงินลงทุน</h2>
+          <p class="dek">รายวัน · เส้นประคือเงินลงทุน</p>
+        </div>
+        <div class="range" role="group" aria-label="ช่วงเวลาของกราฟเส้น">
+          <button type="button" data-range="30" aria-pressed="false">1M</button>
+          <button type="button" data-range="90" aria-pressed="false">3M</button>
+          <button type="button" data-range="180" aria-pressed="false">6M</button>
+          <button type="button" data-range="365" aria-pressed="false">1Y</button>
+          <button type="button" data-range="0" aria-pressed="true">ALL</button>
+        </div>
+      </div>
+      <div class="chart" id="chart-value" style="min-height:300px"></div>
+    </section>
+
+    <div class="two">
+      <section class="sec">
+        <h2>ผลตอบแทนเทียบเงินลงทุน</h2>
+        <p class="dek">รวมกับไม่รวมปันผลที่จ่ายแล้ว</p>
+        <div class="chart" id="chart-pct"></div>
+      </section>
+      <section class="sec">
+        <h2>FREE STOCK กับ OPEN STOCK</h2>
+        <p class="dek">มูลค่าปัจจุบันรายวัน</p>
+        <div class="chart" id="chart-freeopen"></div>
+      </section>
+
+      <section class="sec">
+        <h2>เทียบ FREE กับ OPEN</h2>
+        <p class="dek">ไม้ที่เปิดอยู่ <span class="fill num" data-k="openTrades" data-f="int">—</span> · Rug <span class="fill num" data-k="rug" data-f="int">—</span></p>
+        <table class="cmp">
+          <thead><tr><th></th><th>FREE</th><th>OPEN</th></tr></thead>
+          <tbody>
+            <tr><td>เงินลงทุน</td><td class="fill" data-k="freeInv" data-f="usd">—</td><td class="fill" data-k="openInv" data-f="usd">—</td></tr>
+            <tr><td>มูลค่าปัจจุบัน</td><td class="fill" data-k="freeVal" data-f="usd">—</td><td class="fill" data-k="openVal" data-f="usd">—</td></tr>
+            <tr><td>กำไร/ขาดทุน</td><td class="fill" data-k="freePL" data-f="susd" data-tone="1">—</td><td class="fill" data-k="openPL" data-f="susd" data-tone="1">—</td></tr>
+            <tr><td>กำไร/ขาดทุน (%)</td><td class="fill" data-k="freePct" data-f="pct" data-tone="1">—</td><td class="fill" data-k="openPct" data-f="pct" data-tone="1">—</td></tr>
+            <tr><td>สัดส่วนของมูลค่า</td><td class="fill" data-k="freeShare" data-f="pct">—</td><td class="fill" data-k="openShare" data-f="pct">—</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="sec">
+        <h2>ยอดซื้อและขายรายเดือน</h2>
+        <div class="legend"><span><i class="sw" style="background:var(--c1)"></i>BUY</span><span><i class="sw" style="background:var(--c0)"></i>SELL</span></div>
+        <div class="chart" id="chart-flow"></div>
+      </section>
+    </div>
+
+    <section class="sec">
+      <h2>14 วันล่าสุด</h2>
+      <div class="tablewrap">
+        <table class="recent">
+          <thead><tr>
+            <th>วันที่</th><th>มูลค่ารวม</th><th>มูลค่ารวม + DIV</th><th>% ไม่รวม DIV</th><th>% รวม DIV</th><th>Stock value</th><th>BUY</th><th>SELL</th><th>F&amp;G</th>
+          </tr></thead>
+          <tbody id="recent-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <footer class="foot">
+    <div class="foot-row">
+      <span id="status">กำลังโหลดข้อมูล…</span>
+      <span id="next"></span>
+      <button type="button" class="linkbtn" id="reload">โหลดใหม่</button>
+      <button type="button" class="linkbtn" id="wake" aria-pressed="false" hidden>ให้หน้าจอเปิดค้าง</button>
+      <label class="linkbtn" style="cursor:pointer">เปิดไฟล์ CSV<input type="file" accept=".csv,text/csv" id="file-foot" hidden></label>
+    </div>
+    <details>
+      <summary>หมายเหตุและนิยาม</summary>
+      <ul>
+        <li>ผลตอบแทนรวม = (มูลค่ารวม + ปันผลที่จ่ายแล้ว) ÷ เงินลงทุนทุกกองทุน − 1</li>
+        <li>ไม่รวมปันผล = คอลัมน์ % ในชีต = มูลค่ารวม ÷ เงินลงทุนทุกกองทุน − 1</li>
+        <li>FREE STOCK = เหรียญส่วนที่ได้ทุนคืนแล้ว · OPEN STOCK = ไม้ที่ยังเปิดอยู่ · สัดส่วน = มูลค่าของกลุ่มนั้น ÷ (มูลค่า FREE + OPEN)</li>
+        <li>ยอดซื้อ/ขายรายเดือน = ผลรวมคอลัมน์ BUY และ SELL ของทุกวันในเดือนนั้น</li>
+        <li>ที่มา: ชีต ALL FUNDS OVERVIEW แท็บ OVERVIEW ALLTIME · แสดงตั้งแต่ <span id="start-label"></span></li>
+      </ul>
+    </details>
+  </footer>
+</div>
+
+<script>
+/* ===== ตั้งค่า ===== */
+const CONFIG = {
+  // ลิงก์ Web app จาก Apps Script (ลงท้ายด้วย /exec) — วิธีที่แนะนำ ดู Code.gs
+  JSON_URL: 'https://script.google.com/macros/s/AKfycbwmLm3hqXPrO1w50fG0fY-oLAFFMKRRq0ae6hFynipvf06RbKIE3A7monm_g0MKlEHy/exec',
+  // หรือ ลิงก์ CSV จาก Google Sheets: File → Share → Publish to web → แท็บ OVERVIEW ALLTIME → CSV
+  CSV_URL: '',
+  // แสดงข้อมูลตั้งแต่วันที่นี้ (ปี-เดือน-วัน)
+  START_DATE: '2024-01-01',
+  // โหลดข้อมูลใหม่อัตโนมัติทุกกี่นาที (0 = ปิด)
+  REFRESH_MINUTES: 5
+};
+</script>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- format ---------- */
+  const loc = d3.formatLocale({decimal: '.', thousands: ',', grouping: [3], currency: ['$', ''], minus: '-'});
+  const f0 = loc.format(',.0f'), fs = loc.format('.3~s'), fp = loc.format('.1%'), fp0 = loc.format('.0%');
+  const ok = (v) => v != null && isFinite(v);
+  const usd = (v) => ok(v) ? (v < 0 ? '-$' : '$') + f0(Math.abs(v)) : '—';
+  const FMT = {
+    usd,
+    usdS: (v) => ok(v) ? (v < 0 ? '-$' : '$') + fs(Math.abs(v)).replace('G', 'B') : '—',
+    pct: (v) => ok(v) ? fp(v) : '—',
+    pct0: (v) => ok(v) ? fp0(v) : '—',
+    susd: (v) => ok(v) ? (v > 0 ? '+' : '') + usd(v) : '—',
+    spct: (v) => ok(v) ? (v > 0 ? '+' : '') + fp(v) : '—',
+    int: (v) => ok(v) ? f0(v) : '—',
+    text: (v) => v == null ? '—' : String(v)
+  };
+  const parseDay = d3.utcParse('%Y-%m-%d');
+  const dayFmt = d3.utcFormat('%-d %b %Y');
+
+  /* ---------- CSV ---------- */
+  function parseCSV(text) {
+    const rows = []; let row = [], f = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
+        else f += c;
+      } else if (c === '"') q = true;
+      else if (c === ',') { row.push(f); f = ''; }
+      else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; }
+      else if (c !== '\r') f += c;
+    }
+    if (f !== '' || row.length) { row.push(f); rows.push(row); }
+    return rows;
+  }
+
+  const MONTHS = {Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12};
+  function num(s) {
+    if (s == null) return null;
+    s = String(s).trim();
+    if (!s || s === '-' || /^fill$/i.test(s) || s.startsWith('#')) return null;
+    const isPct = s.endsWith('%');
+    let neg = false;
+    if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
+    const n = Number(s.replace(/[,%$\s−]/g, (m) => m === '−' ? '-' : ''));
+    if (!isFinite(n)) return null;
+    const v = neg ? -n : n;
+    return isPct ? v / 100 : v;
+  }
+  function isoDay(s) {
+    s = String(s || '').trim();
+    let m = /^([A-Za-z]{3})[a-z]* (\d{1,2}), (\d{4})$/.exec(s);
+    if (m && MONTHS[m[1]]) return m[3] + '-' + String(MONTHS[m[1]]).padStart(2, '0') + '-' + m[2].padStart(2, '0');
+    m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if (m) return s;
+    return null;
+  }
+
+  // คอลัมน์ต่อจาก DATE ตามลำดับในแท็บ OVERVIEW ALLTIME (B–V)
+  const POS = ['date', 'investment', 'stock', 'cash', 'dividends', 'total', 'pct', 'fg', null,
+    'freeInv', 'freeVal', 'freePct', null, 'openInv', 'openVal', 'openPct', 'openTrades', 'rug', null, 'buy', 'sell'];
+
+  function toRows(table) {
+    let dateCol = -1;
+    for (let r = 0; r < Math.min(table.length, 10) && dateCol < 0; r++) {
+      const i = table[r].findIndex((c) => String(c).trim().toUpperCase() === 'DATE');
+      if (i >= 0) dateCol = i;
+    }
+    if (dateCol < 0) {
+      for (const row of table) { const i = row.findIndex((c) => isoDay(c)); if (i >= 0) { dateCol = i; break; } }
+    }
+    if (dateCol < 0) throw new Error('ไม่พบคอลัมน์ DATE ในไฟล์ CSV');
+    const out = [];
+    for (const v of table) {
+      const day = isoDay(v[dateCol]);
+      if (!day || day < CONFIG.START_DATE) continue;
+      const r = {date: String(v[dateCol]).trim(), day};
+      POS.forEach((c, i) => { if (c && c !== 'date') r[c] = num(v[dateCol + i]); });
+      if (r.investment == null) continue;
+      out.push(r);
+    }
+    return finish(out);
+  }
+
+  function finish(out) {
+    out.forEach((r) => {
+      const twd = ok(r.total) && ok(r.dividends) ? r.total + r.dividends : null;
+      r.totalWithDiv = twd;
+      r.totalPct = twd != null && r.investment ? twd / r.investment - 1 : null;
+    });
+    out.sort((a, b) => a.day < b.day ? -1 : 1);
+    if (!out.length) throw new Error('ไม่มีแถวข้อมูลตั้งแต่ ' + CONFIG.START_DATE);
+    return out;
+  }
+
+  // JSON จาก Apps Script: {columns: ['day', 'date', ...], rows: [[...], ...]}
+  function fromJson(obj) {
+    if (!obj || typeof obj !== 'object') throw new Error('ข้อมูล JSON ไม่ถูกต้อง');
+    if (obj.error) throw new Error('Apps Script: ' + obj.error);
+    const cols = obj.columns || [];
+    if (!Array.isArray(obj.rows) || cols.indexOf('day') < 0) throw new Error('JSON ไม่มี columns หรือ rows ตามรูปแบบของ Code.gs');
+    const out = [];
+    for (const a of obj.rows) {
+      const r = {};
+      cols.forEach((c, i) => { r[c] = c === 'day' || c === 'date' ? a[i] : (ok(a[i]) ? Number(a[i]) : null); });
+      if (!isoDay(r.day) || r.day < CONFIG.START_DATE || r.investment == null) continue;
+      if (!r.date) r.date = r.day;
+      out.push(r);
+    }
+    return finish(out);
+  }
+
+  function latestOf(daily) {
+    const rows = daily.filter((r) => r.total != null);
+    if (!rows.length) return null;
+    const last = rows[rows.length - 1], prev = rows[rows.length - 2];
+    const both = (last.freeVal || 0) + (last.openVal || 0);
+    return Object.assign({}, last, {
+      dayChange: prev ? last.total - prev.total : null,
+      dayChangePct: prev && prev.total ? last.total / prev.total - 1 : null,
+      divShare: last.dividends != null && last.investment ? last.dividends / last.investment : null,
+      freePL: last.freeVal != null && last.freeInv != null ? last.freeVal - last.freeInv : null,
+      openPL: last.openVal != null && last.openInv != null ? last.openVal - last.openInv : null,
+      freeShare: both && last.freeVal != null ? last.freeVal / both : null,
+      openShare: both && last.openVal != null ? last.openVal / both : null
+    });
+  }
+
+  function monthlyOf(daily) {
+    const m = new Map();
+    for (const r of daily) {
+      const k = r.day.slice(0, 7);
+      const o = m.get(k) || {month: k, buy: 0, sell: 0};
+      o.buy += r.buy || 0; o.sell += r.sell || 0;
+      m.set(k, o);
+    }
+    return [...m.values()];
+  }
+
+  /* ---------- charts ---------- */
+  function textWidth(svg, cls, strs) {
+    const g = svg.append('g').attr('class', cls);
+    let w = 0;
+    strs.forEach((t) => { w = Math.max(w, g.append('text').text(t).node().getComputedTextLength()); });
+    g.remove();
+    return Math.ceil(w);
+  }
+  function emptyMsg(el, msg) {
+    const p = document.createElement('p'); p.className = 'empty'; p.textContent = msg; el.append(p);
+  }
+  function placeTip(tip, px, W) {
+    const tw = tip.node().offsetWidth;
+    let left = px + 12;
+    if (left + tw > W) left = px - 12 - tw;
+    tip.style('left', Math.max(0, left) + 'px').style('top', '4px').style('opacity', 1);
+  }
+
+  function lineChart(el, rows, series, o) {
+    el.replaceChildren();
+    const pts = rows.map((r) => ({d: parseDay(r.day), r})).filter((p) => p.d);
+    if (pts.length < 2) { emptyMsg(el, 'ยังไม่มีข้อมูลในช่วงนี้'); return; }
+    const W = Math.max(260, el.clientWidth), H = o.height || 260, top = 12, bot = 28;
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', o.label);
+    const vals = [];
+    series.forEach((s) => pts.forEach((p) => { if (ok(p.r[s.key])) vals.push(p.r[s.key]); }));
+    if (!vals.length) { el.replaceChildren(); emptyMsg(el, 'ยังไม่มีข้อมูลในช่วงนี้'); return; }
+    let [lo, hi] = d3.extent(vals);
+    if (o.zero) { lo = Math.min(0, lo); hi = Math.max(0, hi); }
+    if (lo === hi) { lo -= Math.abs(lo) * 0.1 || 1; hi += Math.abs(hi) * 0.1 || 1; }
+    const y = d3.scaleLinear().domain([lo, hi]).nice(5).range([H - bot, top]);
+    const yt = y.ticks(5);
+    const ml = textWidth(svg, 'axis', yt.map(o.fmtY)) + 10;
+    const ends = series.map((s) => {
+      for (let i = pts.length - 1; i >= 0; i--) if (ok(pts[i].r[s.key])) return {s, v: pts[i].r[s.key]};
+      return null;
+    }).filter(Boolean);
+    const mr = ends.length ? textWidth(svg, 'endlab', ends.map((e) => e.s.label)) + 12 : 14;
+    const x = d3.scaleUtc().domain(d3.extent(pts, (p) => p.d)).range([ml, W - mr]);
+
+    svg.append('g').attr('class', 'gl').selectAll('line').data(yt).join('line').attr('x1', ml).attr('x2', W - mr).attr('y1', y).attr('y2', y);
+    svg.append('g').attr('class', 'axis').selectAll('text').data(yt).join('text')
+      .attr('x', ml - 6).attr('y', y).attr('dy', '0.32em').attr('text-anchor', 'end').text(o.fmtY);
+    if (o.zero && lo < 0 && hi > 0) svg.append('line').attr('class', 'refl').attr('x1', ml).attr('x2', W - mr).attr('y1', y(0)).attr('y2', y(0));
+
+    const span = (pts[pts.length - 1].d - pts[0].d) / 864e5;
+    const xf = d3.utcFormat(span > 400 ? '%b %Y' : '%-d %b');
+    const xg = svg.append('g').attr('class', 'axis');
+    x.ticks(Math.max(2, Math.floor((W - ml - mr) / 90))).forEach((t) => {
+      const tx = xg.append('text').attr('x', x(t)).attr('y', H - 8).attr('text-anchor', 'middle').text(xf(t));
+      const hw = tx.node().getComputedTextLength() / 2;
+      if (x(t) - hw < 0 || x(t) + hw > W) tx.remove();
+    });
+
+    series.forEach((s) => {
+      const path = svg.append('path').datum(pts).attr('fill', 'none')
+        .attr('stroke-width', s.ref ? 1.25 : (s.main ? 2.25 : 1.5)).attr('stroke-linejoin', 'round')
+        .attr('d', d3.line().defined((p) => ok(p.r[s.key])).x((p) => x(p.d)).y((p) => y(p.r[s.key])));
+      if (s.ref) path.attr('class', 'refl'); else path.style('stroke', s.color);
+    });
+
+    const placed = ends.map((e) => ({e, y: y(e.v)})).sort((a, b) => a.y - b.y);
+    for (let i = 1; i < placed.length; i++) if (placed[i].y - placed[i - 1].y < 14) placed[i].y = placed[i - 1].y + 14;
+    if (placed.length) {
+      const n = placed.length - 1;
+      placed[n].y = Math.min(placed[n].y, H - bot - 6);
+      for (let i = n - 1; i >= 0; i--) if (placed[i + 1].y - placed[i].y < 14) placed[i].y = placed[i + 1].y - 14;
+    }
+    placed.forEach(({e, y: yy}) => {
+      svg.append('text').attr('class', 'endlab').attr('x', W - mr + 6).attr('y', yy).attr('dy', '0.32em')
+        .style('fill', e.s.ref ? 'var(--muted)' : e.s.color).text(e.s.label);
+    });
+
+    const guide = svg.append('line').attr('class', 'guide').attr('y1', top).attr('y2', H - bot).style('opacity', 0);
+    const dots = series.map((s) => svg.append('circle').attr('r', 3.5).style('fill', s.ref ? 'var(--ref)' : s.color).style('opacity', 0));
+    const tip = d3.select(el).append('div').attr('class', 'tip');
+    const bis = d3.bisector((p) => p.d).center;
+    const hide = () => { tip.style('opacity', 0); guide.style('opacity', 0); dots.forEach((d) => d.style('opacity', 0)); };
+    svg.append('rect').attr('x', ml).attr('y', 0).attr('width', Math.max(0, W - ml - mr)).attr('height', H).attr('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const [mx] = d3.pointer(ev);
+        const p = pts[bis(pts, x.invert(mx))];
+        if (!p) return;
+        const px = x(p.d);
+        guide.attr('x1', px).attr('x2', px).style('opacity', 1);
+        series.forEach((s, i) => { const v = p.r[s.key]; dots[i].attr('cx', px).attr('cy', ok(v) ? y(v) : -20).style('opacity', ok(v) ? 1 : 0); });
+        tip.selectAll('*').remove();
+        tip.append('div').attr('class', 'd').text(dayFmt(p.d));
+        series.forEach((s) => { const row = tip.append('div'); row.append('span').text(s.label + ' '); row.append('b').text(o.fmtTip(p.r[s.key])); });
+        placeTip(tip, px, W);
+      })
+      .on('pointerleave', hide);
+  }
+
+  function barChart(el, rows, series, o) {
+    el.replaceChildren();
+    if (!rows.length) { emptyMsg(el, 'ยังไม่มีข้อมูล'); return; }
+    const W = Math.max(260, el.clientWidth), H = 260, top = 12, bot = 28, mr = 4;
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', o.label);
+    const max = d3.max(rows, (r) => d3.max(series, (s) => r[s.key] || 0)) || 1;
+    const y = d3.scaleLinear().domain([0, max]).nice(4).range([H - bot, top]);
+    const yt = y.ticks(4);
+    const ml = textWidth(svg, 'axis', yt.map(o.fmtY)) + 10;
+    const x0 = d3.scaleBand().domain(rows.map((r) => r.month)).range([ml, W - mr]).paddingInner(0.25).paddingOuter(0.1);
+    const x1 = d3.scaleBand().domain(series.map((s) => s.key)).range([0, x0.bandwidth()]).padding(0.08);
+    svg.append('g').attr('class', 'gl').selectAll('line').data(yt).join('line').attr('x1', ml).attr('x2', W - mr).attr('y1', y).attr('y2', y);
+    svg.append('g').attr('class', 'axis').selectAll('text').data(yt).join('text')
+      .attr('x', ml - 6).attr('y', y).attr('dy', '0.32em').attr('text-anchor', 'end').text(o.fmtY);
+    const pm = d3.utcParse('%Y-%m'), mf = d3.utcFormat('%b %y');
+    const every = Math.max(1, Math.ceil(rows.length / Math.max(1, Math.floor((W - ml - mr) / 56))));
+    const xg = svg.append('g').attr('class', 'axis');
+    rows.forEach((r, i) => {
+      if ((rows.length - 1 - i) % every) return;
+      const cx = x0(r.month) + x0.bandwidth() / 2;
+      const tx = xg.append('text').attr('x', cx).attr('y', H - 8).attr('text-anchor', 'middle').text(mf(pm(r.month)));
+      const hw = tx.node().getComputedTextLength() / 2;
+      if (cx - hw < 0 || cx + hw > W) tx.remove();
+    });
+    series.forEach((s) => {
+      svg.append('g').selectAll('rect').data(rows).join('rect')
+        .attr('x', (r) => x0(r.month) + x1(s.key)).attr('width', x1.bandwidth())
+        .attr('y', (r) => y(r[s.key] || 0)).attr('height', (r) => Math.max(0, y(0) - y(r[s.key] || 0)))
+        .style('fill', s.color);
+    });
+    const tip = d3.select(el).append('div').attr('class', 'tip');
+    svg.append('g').selectAll('rect').data(rows).join('rect')
+      .attr('x', (r) => x0(r.month) - x0.step() * x0.paddingInner() / 2).attr('width', x0.step())
+      .attr('y', 0).attr('height', H).attr('fill', 'transparent')
+      .on('pointerenter pointermove', (ev, r) => {
+        tip.selectAll('*').remove();
+        tip.append('div').attr('class', 'd').text(d3.utcFormat('%B %Y')(pm(r.month)));
+        series.forEach((s) => { const row = tip.append('div'); row.append('span').text(s.label + ' '); row.append('b').text(o.fmtTip(r[s.key])); });
+        placeTip(tip, x0(r.month) + x0.bandwidth() / 2, W);
+      })
+      .on('pointerleave', () => tip.style('opacity', 0));
+  }
+
+  /* ---------- render ---------- */
+  const state = {daily: null, latest: null, monthly: null, range: 0};
+  const $ = (s) => document.querySelector(s);
+
+  function inRange(rows) {
+    if (!state.range || !rows.length) return rows;
+    const last = parseDay(rows[rows.length - 1].day);
+    const cut = d3.utcFormat('%Y-%m-%d')(d3.utcDay.offset(last, -state.range));
+    return rows.filter((r) => r.day >= cut);
+  }
+
+  function renderFigures() {
+    const L = state.latest;
+    document.querySelectorAll('.fill[data-k]').forEach((el) => {
+      const v = L ? L[el.dataset.k] : null;
+      el.textContent = (FMT[el.dataset.f] || FMT.text)(v);
+      const tone = el.dataset.tone && ok(v);
+      el.classList.toggle('up', !!tone && v > 0);
+      el.classList.toggle('down', !!tone && v < 0);
+    });
+  }
+
+  function renderCharts() {
+    if (!state.daily) return;
+    const rows = inRange(state.daily);
+    lineChart($('#chart-value'), rows, [
+      {key: 'totalWithDiv', label: 'มูลค่า + ปันผล', color: 'var(--c0)', main: true},
+      {key: 'total', label: 'มูลค่าในพอร์ต', color: 'var(--c1)'},
+      {key: 'investment', label: 'เงินลงทุน', ref: true}
+    ], {height: 300, fmtY: FMT.usdS, fmtTip: FMT.usd, label: 'กราฟเส้นมูลค่ารวมปันผล มูลค่าในพอร์ต และเงินลงทุนรายวัน'});
+    lineChart($('#chart-pct'), rows, [
+      {key: 'totalPct', label: 'รวมปันผล', color: 'var(--c0)', main: true},
+      {key: 'pct', label: 'ไม่รวม', color: 'var(--c1)'}
+    ], {zero: true, fmtY: FMT.pct0, fmtTip: FMT.pct, label: 'กราฟเส้นผลตอบแทนเทียบเงินลงทุน รวมและไม่รวมปันผล'});
+    lineChart($('#chart-freeopen'), rows, [
+      {key: 'freeVal', label: 'FREE', color: 'var(--c0)', main: true},
+      {key: 'openVal', label: 'OPEN', color: 'var(--c1)'}
+    ], {fmtY: FMT.usdS, fmtTip: FMT.usd, label: 'กราฟเส้นมูลค่า FREE STOCK เทียบ OPEN STOCK รายวัน'});
+    barChart($('#chart-flow'), state.monthly, [
+      {key: 'buy', label: 'BUY', color: 'var(--c1)'},
+      {key: 'sell', label: 'SELL', color: 'var(--c0)'}
+    ], {fmtY: FMT.usdS, fmtTip: FMT.usd, label: 'กราฟแท่งยอดซื้อและขายรายเดือน'});
+  }
+
+  function renderTable() {
+    const tb = $('#recent-body');
+    const rows = state.daily.filter((r) => r.total != null).slice(-14).reverse();
+    const cols = [['date', 'text'], ['total', 'usd'], ['totalWithDiv', 'usd'], ['pct', 'pct'], ['totalPct', 'pct'], ['stock', 'usd'], ['buy', 'usd'], ['sell', 'usd'], ['fg', 'int']];
+    tb.replaceChildren(...rows.map((r) => {
+      const tr = document.createElement('tr');
+      cols.forEach(([k, f]) => {
+        const td = document.createElement('td');
+        td.textContent = FMT[f](r[k]);
+        if ((k === 'pct' || k === 'totalPct') && ok(r[k])) td.className = r[k] < 0 ? 'down' : (r[k] > 0 ? 'up' : '');
+        tr.append(td);
+      });
+      return tr;
+    }));
+  }
+
+  function setData(daily, sourceLabel) {
+    state.daily = daily;
+    state.latest = latestOf(daily);
+    state.monthly = monthlyOf(daily);
+    $('#app').classList.remove('loading');
+    $('#setup').hidden = true;
+    $('#content').hidden = false;
+    renderFigures();
+    renderCharts();
+    renderTable();
+    $('#status').textContent = sourceLabel + ' · โหลดเมื่อ ' + new Date().toLocaleString('th-TH', {dateStyle: 'medium', timeStyle: 'short'});
+  }
+
+  function showSetup(msg) {
+    $('#content').hidden = true;
+    $('#setup').hidden = false;
+    const e = $('#setup-err');
+    e.hidden = !msg;
+    e.textContent = msg || '';
+    $('#status').textContent = 'ยังไม่มีข้อมูล';
+  }
+
+  function source() {
+    const q = new URLSearchParams(location.search);
+    const json = (q.get('json') || (q.get('csv') ? '' : CONFIG.JSON_URL) || '').trim();
+    if (json) return {kind: 'json', url: json};
+    const csv = (q.get('csv') || CONFIG.CSV_URL || '').trim();
+    return csv ? {kind: 'csv', url: csv} : null;
+  }
+
+  async function loadUrl() {
+    const src = source();
+    if (!src) { showSetup(''); return; }
+    $('#status').textContent = 'กำลังโหลดข้อมูล…';
+    try {
+      const sep = src.url.includes('?') ? '&' : '?';
+      const res = await fetch(src.url + sep + '_=' + Date.now(), {cache: 'no-store'});
+      if (!res.ok) throw new Error('โหลดข้อมูลไม่ได้ (HTTP ' + res.status + ')');
+      const text = await res.text();
+      if (/^\s*</.test(text)) throw new Error(src.kind === 'json'
+        ? 'ลิงก์ Apps Script ส่งหน้าเว็บกลับมาแทน JSON ตรวจว่า Deploy เป็น Web app และตั้ง Who has access เป็น Anyone'
+        : 'ลิงก์นี้ไม่ได้ส่งไฟล์ CSV กลับมา ตรวจว่าเผยแพร่เป็น CSV แล้ว');
+      if (src.kind === 'json') {
+        let obj;
+        try { obj = JSON.parse(text); } catch (e) { throw new Error('อ่าน JSON จาก Apps Script ไม่ได้'); }
+        setData(fromJson(obj), 'Apps Script');
+      } else {
+        setData(toRows(parseCSV(text)), /docs\.google\.com/.test(src.url) ? 'Google Sheets' : 'ลิงก์ CSV');
+      }
+    } catch (err) {
+      if (state.daily) $('#status').textContent = 'โหลดใหม่ไม่สำเร็จ: ' + err.message;
+      else showSetup(err.message);
+    }
+  }
+
+  function loadFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try { setData(toRows(parseCSV(String(reader.result))), 'ไฟล์ ' + file.name); }
+      catch (err) { showSetup(err.message); }
+    };
+    reader.readAsText(file);
+  }
+
+  /* ---------- events ---------- */
+  document.querySelectorAll('.range button').forEach((b) => {
+    b.addEventListener('click', () => {
+      state.range = +b.dataset.range;
+      document.querySelectorAll('.range button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      renderCharts();
+    });
+  });
+  $('#file-setup').addEventListener('change', (e) => loadFile(e.target.files[0]));
+  $('#file-foot').addEventListener('change', (e) => loadFile(e.target.files[0]));
+
+  let rz;
+  const ro = new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(renderCharts, 120); });
+  ro.observe($('#content'));
+
+  /* ---------- auto refresh ---------- */
+  const every = Math.max(0, Number(CONFIG.REFRESH_MINUTES) || 0) * 60000;
+  let nextAt = 0;
+  const timeFmt = (t) => new Date(t).toLocaleTimeString('th-TH', {hour: '2-digit', minute: '2-digit'});
+  function schedule() {
+    if (!every || !source()) { $('#next').textContent = ''; return; }
+    nextAt = Date.now() + every;
+    $('#next').textContent = '· อัปเดตอัตโนมัติทุก ' + CONFIG.REFRESH_MINUTES + ' นาที ครั้งต่อไป ' + timeFmt(nextAt);
+  }
+  let busy = false;
+  async function refresh() {
+    if (busy) return;
+    busy = true;
+    try { await loadUrl(); } finally { busy = false; schedule(); }
+  }
+  setInterval(() => {
+    if (nextAt && Date.now() >= nextAt) {
+      if (document.hidden) { nextAt = 0; return; }   // แท็บถูกซ่อน: รอจนกลับมาเปิดดู
+      refresh();
+    }
+  }, 15000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && every && source() && (!nextAt || Date.now() >= nextAt)) refresh();
+    if (!document.hidden && wakeOn) requestWake();
+  });
+  window.addEventListener('online', () => { if (source()) refresh(); });
+  $('#reload').addEventListener('click', refresh);
+
+  /* ---------- keep screen on (Screen Wake Lock) ---------- */
+  let wakeOn = false, lock = null;
+  async function requestWake() {
+    try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); }
+    catch (e) { wakeOn = false; $('#wake').setAttribute('aria-pressed', 'false'); $('#wake').textContent = 'ให้หน้าจอเปิดค้าง'; }
+  }
+  if ('wakeLock' in navigator) {
+    const wb = $('#wake');
+    wb.hidden = false;
+    try { wakeOn = localStorage.getItem('fundWake') === '1'; } catch (e) {}
+    const paint = () => { wb.setAttribute('aria-pressed', String(wakeOn)); wb.textContent = wakeOn ? 'หน้าจอเปิดค้างอยู่ (กดเพื่อปิด)' : 'ให้หน้าจอเปิดค้าง'; };
+    wb.addEventListener('click', async () => {
+      wakeOn = !wakeOn;
+      try { localStorage.setItem('fundWake', wakeOn ? '1' : '0'); } catch (e) {}
+      if (wakeOn) await requestWake(); else if (lock) { await lock.release(); lock = null; }
+      paint();
+    });
+    paint();
+    if (wakeOn) requestWake();
+  }
+
+  $('#start-label').textContent = dayFmt(parseDay(CONFIG.START_DATE));
+  refresh();
+})();
+</script>
+</body>
+</html>
