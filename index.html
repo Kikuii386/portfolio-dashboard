@@ -17,12 +17,14 @@
   --serif:"Source Serif 4","Noto Serif Thai",Georgia,serif;
   --sans:"IBM Plex Sans Thai",system-ui,-apple-system,"Segoe UI",sans-serif;
   --s-cap:12.5px; --s-body:15px; --s-head:19px; --s-title:28px;
+  --sk1:rgba(43,38,32,.07); --sk2:rgba(43,38,32,.15);
 }
 @media (prefers-color-scheme: dark){
   :root{
     --bg:#14110d; --fg:#f0efec; --muted:#9a948b; --line:#2e2a24; --rule:#f0efec;
     --good:#2fbf4f; --bad:#ec7e7e;
     --c0:#e08363; --c1:#c9c2b3; --ref:#6f695f; --grid:#25211b; --pop:#221d17; --popline:#3a342c;
+    --sk1:rgba(240,239,236,.06); --sk2:rgba(240,239,236,.13);
   }
 }
 *{box-sizing:border-box}
@@ -98,7 +100,23 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .setup code{font-size:13px;background:var(--line);padding:1px 5px}
 .err{color:var(--bad);font-size:var(--s-cap)}
 .empty{color:var(--muted);font-size:var(--s-cap);padding:16px 0;margin:0}
-.loading .fill{color:var(--muted)}
+/* skeleton shimmer ระหว่างรอข้อมูล */
+@keyframes sk-sweep{from{background-position:-600px 0}to{background-position:600px 0}}
+.sk,.loading .fill:not(td),.loading td.fill::after,.loading .chart:empty{
+  background:var(--sk1) linear-gradient(90deg,transparent 0,var(--sk2) 50%,transparent 100%) no-repeat;
+  background-size:600px 100%;background-attachment:fixed;
+  animation:sk-sweep 1.5s ease-in-out infinite;border-radius:3px}
+.loading .fill:not(td){color:transparent!important;border-bottom-color:transparent!important;display:inline-block;min-width:4.5em;line-height:1;vertical-align:middle}
+.loading .hero-num.fill{min-width:3.4em;height:.86em;margin-top:14px}
+.loading .fig-v.fill{display:block;width:62%;height:1em;margin-top:8px}
+.loading .lede .fill{height:.95em;min-width:5.5em}
+.loading td.fill{color:transparent;position:relative}
+.loading td.fill::after{content:"";position:absolute;right:0;top:50%;height:12px;width:72px;margin-top:-6px}
+.loading .chart:empty{display:block;border-radius:4px}
+.sk{display:inline-block;height:11px;vertical-align:middle}
+@media (prefers-reduced-motion: reduce){
+  .sk,.loading .fill:not(td),.loading td.fill::after,.loading .chart:empty{animation:none;background-image:none}
+}
 [hidden]{display:none!important}
 
 @container (max-width: 760px){
@@ -604,6 +622,7 @@ const CONFIG = {
   }
 
   function showSetup(msg) {
+    $('#app').classList.remove('loading');
     $('#content').hidden = true;
     $('#setup').hidden = false;
     const e = $('#setup-err');
@@ -718,6 +737,25 @@ const CONFIG = {
     paint();
     if (wakeOn) requestWake();
   }
+
+  /* แถว skeleton ในตาราง 14 วัน จนกว่าข้อมูลจะมา */
+  (function skeletonRows() {
+    const widths = [84, 70, 78, 46, 46, 70, 40, 40, 22];
+    const rows = [];
+    for (let i = 0; i < 6; i++) {
+      const tr = document.createElement('tr');
+      widths.forEach((w) => {
+        const td = document.createElement('td');
+        const sp = document.createElement('span');
+        sp.className = 'sk';
+        sp.style.width = w + 'px';
+        td.append(sp);
+        tr.append(td);
+      });
+      rows.push(tr);
+    }
+    $('#recent-body').replaceChildren(...rows);
+  })();
 
   $('#start-label').textContent = dayFmt(parseDay(CONFIG.START_DATE));
   refresh();
