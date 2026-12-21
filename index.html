@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>All Funds Overview</title>
+<title>Overview Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500&family=Noto+Serif+Thai:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&display=swap" rel="stylesheet">
@@ -133,7 +133,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 
   <header>
     <div class="mast">
-      <h1 id="title">All Funds Overview</h1>
+      <h1 id="title">Overview Dashboard</h1>
       <span class="dateline">ข้อมูล ณ <span class="fill" data-k="date">—</span></span>
     </div>
     <p class="lede" id="lede">มูลค่าในพอร์ตของทุกกองทุนอยู่ที่ <b class="fill num" data-k="total" data-f="usd">—</b> จากเงินลงทุน <b class="fill num" data-k="investment" data-f="usd">—</b> แต่กองทุนจ่ายปันผลคืนไปแล้ว <b class="fill num" data-k="dividends" data-f="usd">—</b> เมื่อนับรวมกัน นักลงทุนได้มูลค่ากลับมา <b class="fill num" data-k="totalWithDiv" data-f="usd">—</b> หรือผลตอบแทนรวม <b class="fill num" data-k="totalPct" data-f="pct">—</b></p>
@@ -608,7 +608,7 @@ const CONFIG = {
     }));
   }
 
-  function setData(daily, sourceLabel) {
+  function setData(daily, sourceLabel, at) {
     state.daily = daily;
     state.latest = latestOf(daily);
     state.monthly = monthlyOf(daily);
@@ -618,7 +618,7 @@ const CONFIG = {
     renderFigures();
     renderCharts();
     renderTable();
-    $('#status').textContent = sourceLabel + ' · โหลดเมื่อ ' + new Date().toLocaleString('th-TH', {dateStyle: 'medium', timeStyle: 'short'});
+    $('#status').textContent = sourceLabel + ' · โหลดเมื่อ ' + new Date(at || Date.now()).toLocaleString('th-TH', {dateStyle: 'medium', timeStyle: 'short'});
   }
 
   function showSetup(msg) {
@@ -639,13 +639,36 @@ const CONFIG = {
     return csv ? {kind: 'csv', url: csv} : null;
   }
 
+  /* สำเนาข้อมูลล่าสุดในเบราว์เซอร์นี้ เพื่อให้เปิดหน้าแล้วเห็นตัวเลขทันที */
+  const savedKey = (src) => 'fundDash:' + src.kind + ':' + src.url;
+  function saveCopy(src, text) {
+    try { localStorage.setItem(savedKey(src), JSON.stringify({at: Date.now(), text})); } catch (e) {}
+  }
+  function showSavedCopy() {
+    const src = source();
+    if (!src) return false;
+    try {
+      const raw = localStorage.getItem(savedKey(src));
+      if (!raw) return false;
+      const c = JSON.parse(raw);
+      const daily = src.kind === 'json' ? fromJson(JSON.parse(c.text)) : toRows(parseCSV(c.text));
+      setData(daily, 'ข้อมูลที่บันทึกไว้', c.at);
+      return true;
+    } catch (e) { return false; }
+  }
+
   async function loadUrl() {
     const src = source();
     if (!src) { showSetup(''); return; }
-    $('#status').textContent = 'กำลังโหลดข้อมูล…';
+    const st = $('#status');
+    st.textContent = state.daily ? st.textContent.replace(/ · กำลังอัปเดต…$/, '') + ' · กำลังอัปเดต…' : 'กำลังโหลดข้อมูล…';
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 120000);
     try {
       const sep = src.url.includes('?') ? '&' : '?';
-      const res = await fetch(src.url + sep + '_=' + Date.now(), {cache: 'no-store'});
+      let res;
+      try { res = await fetch(src.url + sep + '_=' + Date.now(), {cache: 'no-store', signal: ctl.signal}); }
+      catch (e) { throw new Error(e.name === 'AbortError' ? 'รอข้อมูลนานเกิน 2 นาที' : 'เชื่อมต่อไม่ได้'); }
       if (!res.ok) throw new Error('โหลดข้อมูลไม่ได้ (HTTP ' + res.status + ')');
       const text = await res.text();
       if (/^\s*</.test(text)) throw new Error(src.kind === 'json'
@@ -658,9 +681,12 @@ const CONFIG = {
       } else {
         setData(toRows(parseCSV(text)), /docs\.google\.com/.test(src.url) ? 'Google Sheets' : 'ลิงก์ CSV');
       }
+      saveCopy(src, text);
     } catch (err) {
-      if (state.daily) $('#status').textContent = 'โหลดใหม่ไม่สำเร็จ: ' + err.message;
+      if (state.daily) st.textContent = st.textContent.replace(/ · กำลังอัปเดต…$/, '') + ' · อัปเดตไม่สำเร็จ: ' + err.message;
       else showSetup(err.message);
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -758,6 +784,7 @@ const CONFIG = {
   })();
 
   $('#start-label').textContent = dayFmt(parseDay(CONFIG.START_DATE));
+  showSavedCopy();
   refresh();
 })();
 </script>
