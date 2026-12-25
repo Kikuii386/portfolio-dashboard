@@ -62,6 +62,19 @@ h2{font-family:var(--serif);font-weight:400;font-size:var(--s-head);margin:0}
 .range button[aria-pressed="true"]{color:var(--fg);border-bottom-color:var(--fg)}
 .range button:focus-visible{outline:2px solid var(--c0);outline-offset:3px}
 
+/* ขยายกราฟเต็มจอ */
+.tools{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.zbtn{font:inherit;font-size:var(--s-cap);background:none;border:1px solid var(--line);color:var(--muted);padding:3px 9px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;line-height:1.4}
+.zbtn:hover,.zbtn:focus-visible{color:var(--fg);border-color:var(--fg);outline:none}
+.zbtn svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.6}
+.range.zr{display:none}
+.sec.zoom .range.zr{display:flex}
+.sec.zoom{position:fixed;inset:0;z-index:50;background:var(--bg);padding:28px 36px;margin:0;overflow:hidden;border-top:0;display:flex;flex-direction:column}
+.sec.zoom .chart{flex:1 1 auto;min-height:0!important;height:auto;margin-top:18px}
+.sec.zoom h2{font-size:24px}
+body.zoomed{overflow:hidden}
+@media (max-width: 480px){ .sec.zoom{padding:18px 16px} }
+
 .chart{position:relative;margin-top:14px;min-height:260px}
 .chart svg{display:block}
 .axis text{fill:var(--muted);font-size:11.5px;font-family:var(--sans)}
@@ -171,32 +184,45 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
       </div>
     </section>
 
-    <section class="sec" id="trends">
+    <section class="sec zoomable" id="trends">
       <div class="sec-h">
         <div>
           <h2>มูลค่าเทียบเงินลงทุน</h2>
           <p class="dek">รายวัน · เส้นประคือเงินลงทุน</p>
         </div>
-        <div class="range" role="group" aria-label="ช่วงเวลาของกราฟเส้น">
+        <div class="tools">
+        <div class="range" role="group" aria-label="ช่วงเวลาของกราฟ">
+          <button type="button" data-range="7" aria-pressed="false">1W</button>
           <button type="button" data-range="30" aria-pressed="false">1M</button>
           <button type="button" data-range="90" aria-pressed="false">3M</button>
           <button type="button" data-range="180" aria-pressed="false">6M</button>
           <button type="button" data-range="365" aria-pressed="false">1Y</button>
           <button type="button" data-range="0" aria-pressed="true">ALL</button>
         </div>
+        </div>
       </div>
       <div class="chart" id="chart-value" style="min-height:300px"></div>
     </section>
 
     <div class="two">
-      <section class="sec">
-        <h2>ผลตอบแทนเทียบเงินลงทุน</h2>
-        <p class="dek">รวมกับไม่รวมปันผลที่จ่ายแล้ว</p>
+      <section class="sec zoomable" id="pct">
+        <div class="sec-h">
+          <div>
+            <h2>ผลตอบแทนเทียบเงินลงทุน</h2>
+            <p class="dek">รวมกับไม่รวมปันผลที่จ่ายแล้ว</p>
+          </div>
+          <div class="tools"></div>
+        </div>
         <div class="chart" id="chart-pct"></div>
       </section>
-      <section class="sec">
-        <h2>FREE STOCK กับ OPEN STOCK</h2>
-        <p class="dek">มูลค่าปัจจุบันรายวัน</p>
+      <section class="sec zoomable" id="freeopen">
+        <div class="sec-h">
+          <div>
+            <h2>FREE STOCK กับ OPEN STOCK</h2>
+            <p class="dek">มูลค่าปัจจุบันรายวัน</p>
+          </div>
+          <div class="tools"></div>
+        </div>
         <div class="chart" id="chart-freeopen"></div>
       </section>
 
@@ -214,19 +240,36 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
           </tbody>
         </table>
       </section>
-      <section class="sec">
-        <h2>ยอดซื้อและขายรายเดือน</h2>
-        <div class="legend"><span><i class="sw" style="background:var(--c1)"></i>BUY</span><span><i class="sw" style="background:var(--c0)"></i>SELL</span></div>
+      <section class="sec zoomable" id="flow">
+        <div class="sec-h">
+          <div>
+            <h2>ยอดซื้อและขาย</h2>
+            <p class="dek">รายวันเมื่อเลือก 1W–3M · รายเดือนเมื่อเลือก 6M ขึ้นไป</p>
+          </div>
+          <div class="tools"></div>
+        </div>
+        <div class="legend" style="margin-top:6px"><span><i class="sw" style="background:var(--c1)"></i>BUY</span><span><i class="sw" style="background:var(--c0)"></i>SELL</span></div>
         <div class="chart" id="chart-flow"></div>
       </section>
     </div>
+
+    <section class="sec zoomable" id="futures">
+      <div class="sec-h">
+        <div>
+          <h2>Future trading · Balance</h2>
+          <p class="dek">ยอดคงเหลือรายวัน · ล่าสุด <span class="fill num" data-k="futBalance" data-f="usd2">—</span> · ตั้งแต่ <span class="fill" data-k="futStartDate" data-f="text">—</span> <span class="fill num" data-k="futChange" data-f="susd2" data-tone="1">—</span> (<span class="fill num" data-k="futChangePct" data-f="spct" data-tone="1">—</span>)</p>
+        </div>
+        <div class="tools"></div>
+      </div>
+      <div class="chart" id="chart-futures"></div>
+    </section>
 
     <section class="sec">
       <h2>14 วันล่าสุด</h2>
       <div class="tablewrap">
         <table class="recent">
           <thead><tr>
-            <th>วันที่</th><th>มูลค่ารวม</th><th>มูลค่ารวม + DIV</th><th>% ไม่รวม DIV</th><th>% รวม DIV</th><th>Stock value</th><th>BUY</th><th>SELL</th><th>F&amp;G</th>
+            <th>วันที่</th><th>มูลค่ารวม</th><th>มูลค่ารวม + DIV</th><th>% ไม่รวม DIV</th><th>% รวม DIV</th><th>Stock value</th><th>BUY</th><th>SELL</th><th>Future value</th><th>F&amp;G</th>
           </tr></thead>
           <tbody id="recent-body"></tbody>
         </table>
@@ -249,6 +292,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
         <li>ไม่รวมปันผล = คอลัมน์ % ในชีต = มูลค่ารวม ÷ เงินลงทุนทุกกองทุน − 1</li>
         <li>FREE STOCK = เหรียญส่วนที่ได้ทุนคืนแล้ว · OPEN STOCK = ไม้ที่ยังเปิดอยู่ · สัดส่วน = มูลค่าของกลุ่มนั้น ÷ (มูลค่า FREE + OPEN)</li>
         <li>ยอดซื้อ/ขายรายเดือน = ผลรวมคอลัมน์ BUY และ SELL ของทุกวันในเดือนนั้น</li>
+        <li>Future trading = คอลัมน์ FUTURE TRADING ในชีต · Balance = ยอดคงเหลือ · Future value = คอลัมน์ VALUE ของวันนั้น · กราฟเริ่มจากวันแรกที่มี Balance</li>
         <li>ที่มา: ชีต ALL FUNDS OVERVIEW แท็บ OVERVIEW ALLTIME · แสดงตั้งแต่ <span id="start-label"></span></li>
       </ul>
     </details>
@@ -275,11 +319,13 @@ const CONFIG = {
 
   /* ---------- format ---------- */
   const loc = d3.formatLocale({decimal: '.', thousands: ',', grouping: [3], currency: ['$', ''], minus: '-'});
-  const f0 = loc.format(',.0f'), fs = loc.format('.3~s'), fp = loc.format('.1%'), fp0 = loc.format('.0%');
+  const f0 = loc.format(',.0f'), f2 = loc.format(',.2f'), fs = loc.format('.3~s'), fp = loc.format('.1%'), fp0 = loc.format('.0%');
   const ok = (v) => v != null && isFinite(v);
   const usd = (v) => ok(v) ? (v < 0 ? '-$' : '$') + f0(Math.abs(v)) : '—';
   const FMT = {
     usd,
+    usd2: (v) => ok(v) ? (v < 0 ? '-$' : '$') + f2(Math.abs(v)) : '—',
+    susd2: (v) => ok(v) ? (v > 0 ? '+' : v < 0 ? '-' : '') + '$' + f2(Math.abs(v)) : '—',
     usdS: (v) => ok(v) ? (v < 0 ? '-$' : '$') + fs(Math.abs(v)).replace('G', 'B') : '—',
     pct: (v) => ok(v) ? fp(v) : '—',
     pct0: (v) => ok(v) ? fp0(v) : '—',
@@ -332,7 +378,8 @@ const CONFIG = {
 
   // คอลัมน์ต่อจาก DATE ตามลำดับในแท็บ OVERVIEW ALLTIME (B–V)
   const POS = ['date', 'investment', 'stock', 'cash', 'dividends', 'total', 'pct', 'fg', null,
-    'freeInv', 'freeVal', 'freePct', null, 'openInv', 'openVal', 'openPct', 'openTrades', 'rug', null, 'buy', 'sell'];
+    'freeInv', 'freeVal', 'freePct', null, 'openInv', 'openVal', 'openPct', 'openTrades', 'rug', null, 'buy', 'sell',
+    null, 'futValue', 'futBalance'];
 
   function toRows(table) {
     let dateCol = -1;
@@ -357,12 +404,15 @@ const CONFIG = {
   }
 
   function finish(out) {
-    out.forEach((r) => {
+    out.sort((a, b) => a.day < b.day ? -1 : 1);
+    // บัญชี Futures: ก่อนวันแรกที่มี balance ถือว่ายังไม่มีข้อมูล
+    const futStart = out.findIndex((r) => ok(r.futBalance) && r.futBalance !== 0);
+    out.forEach((r, i) => {
+      if (futStart < 0 || i < futStart) { r.futBalance = null; r.futValue = null; }
       const twd = ok(r.total) && ok(r.dividends) ? r.total + r.dividends : null;
       r.totalWithDiv = twd;
       r.totalPct = twd != null && r.investment ? twd / r.investment - 1 : null;
     });
-    out.sort((a, b) => a.day < b.day ? -1 : 1);
     if (!out.length) throw new Error('ไม่มีแถวข้อมูลตั้งแต่ ' + CONFIG.START_DATE);
     return out;
   }
@@ -389,7 +439,14 @@ const CONFIG = {
     if (!rows.length) return null;
     const last = rows[rows.length - 1], prev = rows[rows.length - 2];
     const both = (last.freeVal || 0) + (last.openVal || 0);
+    const fut = daily.filter((r) => ok(r.futBalance));
+    const f0 = fut[0], f1 = fut[fut.length - 1];
     return Object.assign({}, last, {
+      futBalance: f1 ? f1.futBalance : null,
+      futStart: f0 ? f0.futBalance : null,
+      futStartDate: f0 ? dayFmt(parseDay(f0.day)) : null,
+      futChange: f0 && f1 ? f1.futBalance - f0.futBalance : null,
+      futChangePct: f0 && f1 && f0.futBalance ? f1.futBalance / f0.futBalance - 1 : null,
       dayChange: prev ? last.total - prev.total : null,
       dayChangePct: prev && prev.total ? last.total / prev.total - 1 : null,
       divShare: last.dividends != null && last.investment ? last.dividends / last.investment : null,
@@ -429,11 +486,16 @@ const CONFIG = {
     tip.style('left', Math.max(0, left) + 'px').style('top', '4px').style('opacity', 1);
   }
 
+  // ความสูงของกราฟ: ปกติใช้ค่าคงที่ ตอนขยายเต็มจอใช้พื้นที่ทั้งหมดที่เหลือ
+  function zoomH(el, def) {
+    return el.closest('.sec.zoom') ? Math.max(def, Math.floor(el.clientHeight)) : def;
+  }
+
   function lineChart(el, rows, series, o) {
     el.replaceChildren();
     const pts = rows.map((r) => ({d: parseDay(r.day), r})).filter((p) => p.d);
     if (pts.length < 2) { emptyMsg(el, 'ยังไม่มีข้อมูลในช่วงนี้'); return; }
-    const W = Math.max(260, el.clientWidth), H = o.height || 260, top = 12, bot = 28;
+    const W = Math.max(260, el.clientWidth), H = zoomH(el, o.height || 260), top = 12, bot = 28;
     const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', o.label);
     const vals = [];
     series.forEach((s) => pts.forEach((p) => { if (ok(p.r[s.key])) vals.push(p.r[s.key]); }));
@@ -459,7 +521,9 @@ const CONFIG = {
     const span = (pts[pts.length - 1].d - pts[0].d) / 864e5;
     const xf = d3.utcFormat(span > 400 ? '%b %Y' : '%-d %b');
     const xg = svg.append('g').attr('class', 'axis');
-    x.ticks(Math.max(2, Math.floor((W - ml - mr) / 90))).forEach((t) => {
+    const maxT = Math.max(2, Math.floor((W - ml - mr) / 90));
+    const xTicks = span <= 120 ? x.ticks(d3.utcDay.every(Math.max(1, Math.ceil((span + 1) / maxT)))) : x.ticks(maxT);
+    xTicks.forEach((t) => {
       const tx = xg.append('text').attr('x', x(t)).attr('y', H - 8).attr('text-anchor', 'middle').text(xf(t));
       const hw = tx.node().getComputedTextLength() / 2;
       if (x(t) - hw < 0 || x(t) + hw > W) tx.remove();
@@ -500,6 +564,7 @@ const CONFIG = {
         tip.selectAll('*').remove();
         tip.append('div').attr('class', 'd').text(dayFmt(p.d));
         series.forEach((s) => { const row = tip.append('div'); row.append('span').text(s.label + ' '); row.append('b').text(o.fmtTip(p.r[s.key])); });
+        (o.extra || []).forEach((e) => { const row = tip.append('div'); row.append('span').text(e.label + ' '); row.append('b').text(e.fmt(p.r[e.key])); });
         placeTip(tip, px, W);
       })
       .on('pointerleave', hide);
@@ -508,42 +573,43 @@ const CONFIG = {
   function barChart(el, rows, series, o) {
     el.replaceChildren();
     if (!rows.length) { emptyMsg(el, 'ยังไม่มีข้อมูล'); return; }
-    const W = Math.max(260, el.clientWidth), H = 260, top = 12, bot = 28, mr = 4;
+    const W = Math.max(260, el.clientWidth), H = zoomH(el, 260), top = 12, bot = 28, mr = 4;
     const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', o.label);
     const max = d3.max(rows, (r) => d3.max(series, (s) => r[s.key] || 0)) || 1;
     const y = d3.scaleLinear().domain([0, max]).nice(4).range([H - bot, top]);
     const yt = y.ticks(4);
     const ml = textWidth(svg, 'axis', yt.map(o.fmtY)) + 10;
-    const x0 = d3.scaleBand().domain(rows.map((r) => r.month)).range([ml, W - mr]).paddingInner(0.25).paddingOuter(0.1);
+    const K = o.key || 'month';
+    const x0 = d3.scaleBand().domain(rows.map((r) => r[K])).range([ml, W - mr]).paddingInner(0.25).paddingOuter(0.1);
     const x1 = d3.scaleBand().domain(series.map((s) => s.key)).range([0, x0.bandwidth()]).padding(0.08);
     svg.append('g').attr('class', 'gl').selectAll('line').data(yt).join('line').attr('x1', ml).attr('x2', W - mr).attr('y1', y).attr('y2', y);
     svg.append('g').attr('class', 'axis').selectAll('text').data(yt).join('text')
       .attr('x', ml - 6).attr('y', y).attr('dy', '0.32em').attr('text-anchor', 'end').text(o.fmtY);
-    const pm = d3.utcParse('%Y-%m'), mf = d3.utcFormat('%b %y');
+    const pm = o.parse || d3.utcParse('%Y-%m'), mf = o.tickFmt || d3.utcFormat('%b %y'), tf = o.tipFmt || d3.utcFormat('%B %Y');
     const every = Math.max(1, Math.ceil(rows.length / Math.max(1, Math.floor((W - ml - mr) / 56))));
     const xg = svg.append('g').attr('class', 'axis');
     rows.forEach((r, i) => {
       if ((rows.length - 1 - i) % every) return;
-      const cx = x0(r.month) + x0.bandwidth() / 2;
-      const tx = xg.append('text').attr('x', cx).attr('y', H - 8).attr('text-anchor', 'middle').text(mf(pm(r.month)));
+      const cx = x0(r[K]) + x0.bandwidth() / 2;
+      const tx = xg.append('text').attr('x', cx).attr('y', H - 8).attr('text-anchor', 'middle').text(mf(pm(r[K])));
       const hw = tx.node().getComputedTextLength() / 2;
       if (cx - hw < 0 || cx + hw > W) tx.remove();
     });
     series.forEach((s) => {
       svg.append('g').selectAll('rect').data(rows).join('rect')
-        .attr('x', (r) => x0(r.month) + x1(s.key)).attr('width', x1.bandwidth())
+        .attr('x', (r) => x0(r[K]) + x1(s.key)).attr('width', x1.bandwidth())
         .attr('y', (r) => y(r[s.key] || 0)).attr('height', (r) => Math.max(0, y(0) - y(r[s.key] || 0)))
         .style('fill', s.color);
     });
     const tip = d3.select(el).append('div').attr('class', 'tip');
     svg.append('g').selectAll('rect').data(rows).join('rect')
-      .attr('x', (r) => x0(r.month) - x0.step() * x0.paddingInner() / 2).attr('width', x0.step())
+      .attr('x', (r) => x0(r[K]) - x0.step() * x0.paddingInner() / 2).attr('width', x0.step())
       .attr('y', 0).attr('height', H).attr('fill', 'transparent')
       .on('pointerenter pointermove', (ev, r) => {
         tip.selectAll('*').remove();
-        tip.append('div').attr('class', 'd').text(d3.utcFormat('%B %Y')(pm(r.month)));
+        tip.append('div').attr('class', 'd').text(tf(pm(r[K])));
         series.forEach((s) => { const row = tip.append('div'); row.append('span').text(s.label + ' '); row.append('b').text(o.fmtTip(r[s.key])); });
-        placeTip(tip, x0(r.month) + x0.bandwidth() / 2, W);
+        placeTip(tip, x0(r[K]) + x0.bandwidth() / 2, W);
       })
       .on('pointerleave', () => tip.style('opacity', 0));
   }
@@ -586,22 +652,35 @@ const CONFIG = {
       {key: 'freeVal', label: 'FREE', color: 'var(--c0)', main: true},
       {key: 'openVal', label: 'OPEN', color: 'var(--c1)'}
     ], {fmtY: FMT.usdS, fmtTip: FMT.usd, label: 'กราฟเส้นมูลค่า FREE STOCK เทียบ OPEN STOCK รายวัน'});
-    barChart($('#chart-flow'), state.monthly, [
+    lineChart($('#chart-futures'), rows.filter((r) => ok(r.futBalance)), [
+      {key: 'futBalance', label: 'Balance', color: 'var(--c0)', main: true}
+    ], {fmtY: FMT.usdS, fmtTip: FMT.usd2, extra: [{key: 'futValue', label: 'Value วันนั้น', fmt: FMT.susd2}],
+        label: 'กราฟเส้นยอดคงเหลือบัญชี Future trading รายวัน'});
+    const flowSeries = [
       {key: 'buy', label: 'BUY', color: 'var(--c1)'},
       {key: 'sell', label: 'SELL', color: 'var(--c0)'}
-    ], {fmtY: FMT.usdS, fmtTip: FMT.usd, label: 'กราฟแท่งยอดซื้อและขายรายเดือน'});
+    ];
+    if (state.range && state.range <= 90) {
+      barChart($('#chart-flow'), rows.map((r) => ({day: r.day, buy: r.buy || 0, sell: r.sell || 0})), flowSeries,
+        {key: 'day', parse: parseDay, tickFmt: d3.utcFormat('%-d %b'), tipFmt: d3.utcFormat('%-d %b %Y'),
+         fmtY: FMT.usdS, fmtTip: FMT.usd, label: 'กราฟแท่งยอดซื้อและขายรายวัน'});
+    } else {
+      const from = state.range && rows.length ? rows[0].day.slice(0, 7) : '';
+      barChart($('#chart-flow'), state.monthly.filter((m) => m.month >= from), flowSeries,
+        {fmtY: FMT.usdS, fmtTip: FMT.usd, label: 'กราฟแท่งยอดซื้อและขายรายเดือน'});
+    }
   }
 
   function renderTable() {
     const tb = $('#recent-body');
     const rows = state.daily.filter((r) => r.total != null).slice(-14).reverse();
-    const cols = [['date', 'text'], ['total', 'usd'], ['totalWithDiv', 'usd'], ['pct', 'pct'], ['totalPct', 'pct'], ['stock', 'usd'], ['buy', 'usd'], ['sell', 'usd'], ['fg', 'int']];
+    const cols = [['date', 'text'], ['total', 'usd'], ['totalWithDiv', 'usd'], ['pct', 'pct'], ['totalPct', 'pct'], ['stock', 'usd'], ['buy', 'usd'], ['sell', 'usd'], ['futValue', 'susd2'], ['fg', 'int']];
     tb.replaceChildren(...rows.map((r) => {
       const tr = document.createElement('tr');
       cols.forEach(([k, f]) => {
         const td = document.createElement('td');
         td.textContent = FMT[f](r[k]);
-        if ((k === 'pct' || k === 'totalPct') && ok(r[k])) td.className = r[k] < 0 ? 'down' : (r[k] > 0 ? 'up' : '');
+        if ((k === 'pct' || k === 'totalPct' || k === 'futValue') && ok(r[k])) td.className = r[k] < 0 ? 'down' : (r[k] > 0 ? 'up' : '');
         tr.append(td);
       });
       return tr;
@@ -700,11 +779,60 @@ const CONFIG = {
     reader.readAsText(file);
   }
 
+  /* ---------- ขยายกราฟเต็มจอ ---------- */
+  const mainRange = document.querySelector('#trends .range');
+  const ICON_OPEN = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 4.5V1h3.5M11 4.5V1H7.5M1 7.5V11h3.5M11 7.5V11H7.5"/></svg>';
+  const ICON_CLOSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 1v3.5H1M7.5 1v3.5H11M4.5 11V7.5H1M7.5 11V7.5H11"/></svg>';
+  function paintBtn(btn, on) {
+    btn.innerHTML = (on ? ICON_CLOSE : ICON_OPEN) + '<span>' + (on ? 'ย่อ' : 'ขยาย') + '</span>';
+    btn.setAttribute('aria-pressed', String(on));
+    btn.setAttribute('aria-label', on ? 'ย่อกราฟกลับ' : 'ขยายกราฟเต็มจอ');
+  }
+  function setZoom(sec, on) {
+    document.querySelectorAll('.sec.zoom').forEach((z) => { if (z !== sec) { z.classList.remove('zoom'); paintBtn(z.querySelector('.zbtn'), false); } });
+    sec.classList.toggle('zoom', on);
+    document.body.classList.toggle('zoomed', on);
+    paintBtn(sec.querySelector('.zbtn'), on);
+    renderCharts();
+  }
+  function closeZoom() {
+    const z = document.querySelector('.sec.zoom');
+    if (!z) return;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    setZoom(z, false);
+  }
+  document.querySelectorAll('.sec.zoomable').forEach((sec) => {
+    const tools = sec.querySelector('.tools');
+    if (!tools) return;
+    if (!tools.querySelector('.range') && mainRange) {
+      const r = mainRange.cloneNode(true);
+      r.classList.add('zr');
+      tools.append(r);
+    }
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'zbtn';
+    paintBtn(btn, false);
+    btn.addEventListener('click', () => {
+      if (sec.classList.contains('zoom')) { closeZoom(); return; }
+      setZoom(sec, true);
+      if (sec.requestFullscreen) sec.requestFullscreen().catch(() => {});
+    });
+    tools.append(btn);
+  });
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) { const z = document.querySelector('.sec.zoom'); if (z) setZoom(z, false); }
+    else renderCharts();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeZoom(); });
+  let wr;
+  window.addEventListener('resize', () => { clearTimeout(wr); wr = setTimeout(renderCharts, 120); });
+
   /* ---------- events ---------- */
   document.querySelectorAll('.range button').forEach((b) => {
     b.addEventListener('click', () => {
       state.range = +b.dataset.range;
-      document.querySelectorAll('.range button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      document.querySelectorAll('.range button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.range === b.dataset.range)));
       renderCharts();
     });
   });
@@ -766,7 +894,7 @@ const CONFIG = {
 
   /* แถว skeleton ในตาราง 14 วัน จนกว่าข้อมูลจะมา */
   (function skeletonRows() {
-    const widths = [84, 70, 78, 46, 46, 70, 40, 40, 22];
+    const widths = [84, 70, 78, 46, 46, 70, 40, 40, 52, 22];
     const rows = [];
     for (let i = 0; i < 6; i++) {
       const tr = document.createElement('tr');
