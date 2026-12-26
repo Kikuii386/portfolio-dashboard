@@ -67,11 +67,18 @@ h2{font-family:var(--serif);font-weight:400;font-size:var(--s-head);margin:0}
 .zbtn{font:inherit;font-size:var(--s-cap);background:none;border:1px solid var(--line);color:var(--muted);padding:3px 9px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;line-height:1.4}
 .zbtn:hover,.zbtn:focus-visible{color:var(--fg);border-color:var(--fg);outline:none}
 .zbtn svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.6}
-.range.zr{display:none}
-.sec.zoom .range.zr{display:flex}
 .sec.zoom{position:fixed;inset:0;z-index:50;background:var(--bg);padding:28px 36px;margin:0;overflow:hidden;border-top:0;display:flex;flex-direction:column}
 .sec.zoom .chart{flex:1 1 auto;min-height:0!important;height:auto;margin-top:18px}
+/* กราฟครึ่งจอ: ปุ่ม TF กับปุ่มขยายอยู่ใต้หัวเสมอ ให้สองฝั่งตรงกัน */
+.two .sec-h{flex-direction:column;align-items:flex-start;gap:8px}
+.sec.zoom .sec-h{flex-direction:row;align-items:baseline;justify-content:space-between}
 .sec.zoom h2{font-size:24px}
+.sec.zoom .dek,.sec.zoom .legend{font-size:14px}
+.sec.zoom .range button{font-size:14px}
+.sec.zoom .axis text{font-size:13.5px}
+.sec.zoom .endlab{font-size:15px}
+.sec.zoom .tip{font-size:16px;padding:10px 14px;line-height:1.55;box-shadow:0 10px 28px rgba(0,0,0,.12)}
+.sec.zoom .tip .d{margin-bottom:4px}
 body.zoomed{overflow:hidden}
 @media (max-width: 480px){ .sec.zoom{padding:18px 16px} }
 
@@ -624,13 +631,19 @@ const CONFIG = {
   }
 
   /* ---------- render ---------- */
-  const state = {daily: null, latest: null, monthly: null, range: 0};
+  const CHARTS = ['trends', 'pct', 'freeopen', 'flow', 'futures'];
+  const state = {daily: null, latest: null, monthly: null, ranges: {}};
+  CHARTS.forEach((c) => { state.ranges[c] = 0; });
+  try {
+    const saved = JSON.parse(localStorage.getItem('fundDash:ranges') || '{}');
+    CHARTS.forEach((c) => { if ([0, 7, 30, 90, 180, 365].includes(saved[c])) state.ranges[c] = saved[c]; });
+  } catch (e) {}
   const $ = (s) => document.querySelector(s);
 
-  function inRange(rows) {
-    if (!state.range || !rows.length) return rows;
+  function inRange(rows, days) {
+    if (!days || !rows.length) return rows;
     const last = parseDay(rows[rows.length - 1].day);
-    const cut = d3.utcFormat('%Y-%m-%d')(d3.utcDay.offset(last, -state.range));
+    const cut = d3.utcFormat('%Y-%m-%d')(d3.utcDay.offset(last, -days));
     return rows.filter((r) => r.day >= cut);
   }
 
@@ -645,47 +658,58 @@ const CONFIG = {
     });
   }
 
-  function renderCharts() {
-    if (!state.daily) return;
-    const rows = inRange(state.daily);
-    lineChart($('#chart-value'), rows, [
+  // แต่ละกราฟมีช่วงเวลา (TF) ของตัวเอง
+  const DRAW = {
+    trends: (rows) => lineChart($('#chart-value'), rows, [
       {key: 'totalWithDiv', label: 'มูลค่า + ปันผล', color: 'var(--c0)', main: true},
       {key: 'total', label: 'มูลค่าในพอร์ต', color: 'var(--c1)'},
       {key: 'investment', label: 'เงินลงทุน', ref: true}
-    ], {height: 300, fmtY: FMT.usdS, fmtTip: FMT.usd, label: 'กราฟเส้นมูลค่ารวมปันผล มูลค่าในพอร์ต และเงินลงทุนรายวัน'});
-    lineChart($('#chart-pct'), rows, [
+    ], {height: 300, fmtY: FMT.usdS, fmtTip: FMT.usd, label: 'กราฟเส้นมูลค่ารวมปันผล มูลค่าในพอร์ต และเงินลงทุนรายวัน'}),
+
+    pct: (rows) => lineChart($('#chart-pct'), rows, [
       {key: 'totalPct', label: 'รวมปันผล', color: 'var(--c0)', main: true},
       {key: 'pct', label: 'ไม่รวม', color: 'var(--c1)'}
-    ], {zero: true, fmtY: FMT.pct0, fmtTip: FMT.pct, label: 'กราฟเส้นผลตอบแทนเทียบเงินลงทุน รวมและไม่รวมปันผล'});
-    lineChart($('#chart-freeopen'), rows, [
+    ], {zero: true, fmtY: FMT.pct0, fmtTip: FMT.pct, label: 'กราฟเส้นผลตอบแทนเทียบเงินลงทุน รวมและไม่รวมปันผล'}),
+
+    freeopen: (rows) => lineChart($('#chart-freeopen'), rows, [
       {key: 'freeVal', label: 'FREE', color: 'var(--c0)', main: true},
       {key: 'openVal', label: 'OPEN', color: 'var(--c1)'}
-    ], {fmtY: FMT.usdS, fmtTip: FMT.usd, label: 'กราฟเส้นมูลค่า FREE STOCK เทียบ OPEN STOCK รายวัน'});
-    lineChart($('#chart-futures'), rows.filter((r) => ok(r.futBalance)), [
+    ], {fmtY: FMT.usdS, fmtTip: FMT.usd, label: 'กราฟเส้นมูลค่า FREE STOCK เทียบ OPEN STOCK รายวัน'}),
+
+    futures: (rows) => lineChart($('#chart-futures'), rows.filter((r) => ok(r.futBalance)), [
       {key: 'futBalance', label: 'Balance', color: 'var(--c0)', main: true}
     ], {fmtY: FMT.usdS, fmtTip: FMT.usd2, extra: [{key: 'futValue', label: 'Net วันนั้น', fmt: FMT.susd2}],
-        label: 'กราฟเส้นยอดคงเหลือบัญชี Future trading รายวัน'});
-    // กำไร/ขาดทุนจากการขาย (จาก ALL TRADE SUMMARY)
-    const plSeries = [{key: 'realized', label: 'กำไร', colorFn: (r) => (r.realized || 0) < 0 ? 'var(--bad)' : 'var(--good)'}];
-    const plTip = (r) => [['ยอดขาย', FMT.usd(r.sales)], ['ต้นทุน', FMT.usd(r.cost)], ['กำไร', FMT.susd(r.realized)],
-      ['กำไร %', ok(r.realized) && r.cost ? FMT.spct(r.realized / r.cost) : '—']];
-    if (state.range && state.range <= 90) {
-      barChart($('#chart-flow'), rows.map((r) => ({day: r.day, sales: r.sales, cost: r.cost, realized: r.realized})), plSeries,
-        {key: 'day', parse: parseDay, tickFmt: d3.utcFormat('%-d %b'), tipFmt: d3.utcFormat('%-d %b %Y'),
-         fmtY: FMT.usdS, tipRows: plTip, label: 'กราฟแท่งกำไรขาดทุนจากการขายรายวัน'});
-    } else {
-      const from = state.range && rows.length ? rows[0].day.slice(0, 7) : '';
-      barChart($('#chart-flow'), state.monthly.filter((m) => m.month >= from && ok(m.sales)), plSeries,
-        {fmtY: FMT.usdS, tipRows: plTip, label: 'กราฟแท่งกำไรขาดทุนจากการขายรายเดือน'});
+        label: 'กราฟเส้นยอดคงเหลือบัญชี Future trading รายวัน'}),
+
+    flow: (rows, days) => {
+      // กำไร/ขาดทุนจากการขาย: รายวันเมื่อ TF ไม่เกิน 3 เดือน, รายเดือนเมื่อยาวกว่านั้น
+      const plSeries = [{key: 'realized', label: 'กำไร', colorFn: (r) => (r.realized || 0) < 0 ? 'var(--bad)' : 'var(--good)'}];
+      const plTip = (r) => [['ยอดขาย', FMT.usd(r.sales)], ['ต้นทุน', FMT.usd(r.cost)], ['กำไร', FMT.susd(r.realized)],
+        ['กำไร %', ok(r.realized) && r.cost ? FMT.spct(r.realized / r.cost) : '—']];
+      if (days && days <= 90) {
+        barChart($('#chart-flow'), rows.map((r) => ({day: r.day, sales: r.sales, cost: r.cost, realized: r.realized})), plSeries,
+          {key: 'day', parse: parseDay, tickFmt: d3.utcFormat('%-d %b'), tipFmt: d3.utcFormat('%-d %b %Y'),
+           fmtY: FMT.usdS, tipRows: plTip, label: 'กราฟแท่งกำไรขาดทุนจากการขายรายวัน'});
+      } else {
+        const from = days && rows.length ? rows[0].day.slice(0, 7) : '';
+        barChart($('#chart-flow'), state.monthly.filter((m) => m.month >= from && ok(m.sales)), plSeries,
+          {fmtY: FMT.usdS, tipRows: plTip, label: 'กราฟแท่งกำไรขาดทุนจากการขายรายเดือน'});
+      }
+      let ts = 0, tc = 0, tp = 0, n = 0;
+      rows.forEach((r) => { if (ok(r.sales)) { ts += r.sales; n++; } if (ok(r.cost)) tc += r.cost; if (ok(r.realized)) tp += r.realized; });
+      const setStat = (id, txt, v) => { const e = $(id); e.textContent = txt; e.classList.toggle('up', ok(v) && v > 0); e.classList.toggle('down', ok(v) && v < 0); };
+      setStat('#flow-sales', n ? FMT.usd(ts) : '—');
+      setStat('#flow-profit', n ? FMT.susd(tp) : '—', n ? tp : null);
+      setStat('#flow-pct', n && tc ? FMT.spct(tp / tc) : '—', n && tc ? tp / tc : null);
     }
-    // ยอดรวมของช่วงที่เลือก
-    let ts = 0, tc = 0, tp = 0, n = 0;
-    rows.forEach((r) => { if (ok(r.sales)) { ts += r.sales; n++; } if (ok(r.cost)) tc += r.cost; if (ok(r.realized)) tp += r.realized; });
-    const setStat = (id, txt, v) => { const e = $(id); e.textContent = txt; e.classList.toggle('up', ok(v) && v > 0); e.classList.toggle('down', ok(v) && v < 0); };
-    setStat('#flow-sales', n ? FMT.usd(ts) : '—');
-    setStat('#flow-profit', n ? FMT.susd(tp) : '—', n ? tp : null);
-    setStat('#flow-pct', n && tc ? FMT.spct(tp / tc) : '—', n && tc ? tp / tc : null);
+  };
+
+  function renderChart(id) {
+    if (!state.daily || !DRAW[id]) return;
+    const days = state.ranges[id];
+    DRAW[id](inRange(state.daily, days), days);
   }
+  function renderCharts() { CHARTS.forEach(renderChart); }
 
   function renderTable() {
     const tb = $('#recent-body');
@@ -796,7 +820,7 @@ const CONFIG = {
   }
 
   /* ---------- ขยายกราฟเต็มจอ ---------- */
-  const mainRange = document.querySelector('#trends .range');
+  const rangeTemplate = document.querySelector('#trends .range');
   const ICON_OPEN = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 4.5V1h3.5M11 4.5V1H7.5M1 7.5V11h3.5M11 7.5V11H7.5"/></svg>';
   const ICON_CLOSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 1v3.5H1M7.5 1v3.5H11M4.5 11V7.5H1M7.5 11V7.5H11"/></svg>';
   function paintBtn(btn, on) {
@@ -820,10 +844,14 @@ const CONFIG = {
   document.querySelectorAll('.sec.zoomable').forEach((sec) => {
     const tools = sec.querySelector('.tools');
     if (!tools) return;
-    if (!tools.querySelector('.range') && mainRange) {
-      const r = mainRange.cloneNode(true);
-      r.classList.add('zr');
-      tools.append(r);
+    let group = tools.querySelector('.range');
+    if (!group && rangeTemplate) {
+      group = rangeTemplate.cloneNode(true);
+      tools.append(group);
+    }
+    if (group) {
+      group.dataset.chart = sec.id;
+      group.setAttribute('aria-label', 'ช่วงเวลาของกราฟ ' + (sec.querySelector('h2') ? sec.querySelector('h2').textContent : ''));
     }
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -845,11 +873,20 @@ const CONFIG = {
   window.addEventListener('resize', () => { clearTimeout(wr); wr = setTimeout(renderCharts, 120); });
 
   /* ---------- events ---------- */
-  document.querySelectorAll('.range button').forEach((b) => {
-    b.addEventListener('click', () => {
-      state.range = +b.dataset.range;
-      document.querySelectorAll('.range button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.range === b.dataset.range)));
-      renderCharts();
+  function paintRange(group) {
+    const days = state.ranges[group.dataset.chart] || 0;
+    group.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(+x.dataset.range === days)));
+  }
+  document.querySelectorAll('.range[data-chart]').forEach((group) => {
+    paintRange(group);
+    group.querySelectorAll('button').forEach((b) => {
+      b.addEventListener('click', () => {
+        const id = group.dataset.chart;
+        state.ranges[id] = +b.dataset.range;
+        try { localStorage.setItem('fundDash:ranges', JSON.stringify(state.ranges)); } catch (e) {}
+        paintRange(group);
+        renderChart(id);
+      });
     });
   });
   $('#file-setup').addEventListener('change', (e) => loadFile(e.target.files[0]));
