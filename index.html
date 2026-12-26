@@ -102,7 +102,13 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .cmp thead th{font-size:var(--s-cap);color:var(--muted);font-weight:500;border-bottom:1px solid var(--rule)}
 .cmp td{font-family:var(--serif);font-size:16px}
 .tablewrap{overflow:auto;margin-top:14px;max-height:560px}
-.recent thead th{position:sticky;top:0;background:var(--bg);z-index:1}
+.recent thead{position:sticky;top:0;background:var(--bg);z-index:1}
+.recent{border-collapse:separate;border-spacing:0}
+.recent thead th,.recent thead td{background:var(--bg)}
+.recent thead::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:var(--rule)}
+.recent tr.sum td{font-family:var(--serif);font-size:1.05em;border-bottom:1px solid var(--rule);white-space:nowrap}
+.recent tr.sum td:first-child{font-family:var(--sans);font-weight:500;font-size:inherit}
+.recent tr.sum .k{display:block;font-family:var(--sans);font-size:11px;color:var(--muted);font-weight:400;line-height:1.2}
 .sec.zoom .tablewrap{flex:1 1 auto;min-height:0;max-height:none;margin-top:18px}
 .sec.zoom .recent{font-size:15px}
 .sec.zoom .recent th,.sec.zoom .recent td{padding:10px 14px}
@@ -297,7 +303,8 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
         <table class="recent">
           <thead><tr>
             <th>วันที่</th><th>มูลค่ารวม</th><th>มูลค่ารวม + DIV</th><th>% ไม่รวม DIV</th><th>% รวม DIV</th><th>Stock value</th><th>ยอดขาย</th><th>กำไรขาย</th><th>Future Net</th><th>F&amp;G</th>
-          </tr></thead>
+          </tr>
+          <tr class="sum" id="recent-sum"></tr></thead>
           <tbody id="recent-body"></tbody>
         </table>
       </div>
@@ -319,6 +326,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
         <li>ไม่รวมปันผล = คอลัมน์ % ในชีต = มูลค่ารวม ÷ เงินลงทุนทุกกองทุน − 1</li>
         <li>FREE STOCK = เหรียญส่วนที่ได้ทุนคืนแล้ว · OPEN STOCK = ไม้ที่ยังเปิดอยู่ · สัดส่วน = มูลค่าของกลุ่มนั้น ÷ (มูลค่า FREE + OPEN)</li>
         <li>กำไรขาย = ยอดขาย − จำนวน × ราคาทุน ของทุกเหรียญที่ขายในวันนั้น จากคอลัมน์ REALIZED (COST, PROFIT) ใน OVERVIEW ALLTIME ซึ่งดึงจากไฟล์ ALL TRADE SUMMARY · ยอดขาย = คอลัมน์ SELL · ยังไม่หักค่าธรรมเนียม · มีข้อมูลตั้งแต่ ม.ค. 2025 · กำไร % = กำไร ÷ ต้นทุน</li>
+        <li>แถว "ช่วงนี้" ในตารางรายวัน: ยอดขาย กำไรขาย และ Future Net เป็นผลรวมของช่วงที่เลือก · มูลค่าและ % เป็นการเปลี่ยนแปลงจากวันก่อนเริ่มช่วงถึงวันล่าสุด (% เป็นจุด) · F&amp;G เป็นค่าเฉลี่ย</li>
         <li>Future trading = คอลัมน์ FUTURE TRADING ในชีต · Balance = ยอดคงเหลือ · Future Net = คอลัมน์ VALUE ของวันนั้น · กราฟเริ่มจากวันแรกที่มี Balance</li>
         <li>ที่มา: ชีต ALL FUNDS OVERVIEW แท็บ OVERVIEW ALLTIME · แสดงตั้งแต่ <span id="start-label"></span></li>
       </ul>
@@ -734,9 +742,50 @@ const CONFIG = {
   }
   function renderCharts() { CHARTS.forEach(renderChart); }
 
+  // แถว "ช่วงนี้": ยอดของวันบวกรวม · ยอดคงเหลือแสดงการเปลี่ยนแปลงจากก่อนเริ่มช่วงถึงวันล่าสุด · F&G เฉลี่ย
+  function renderTableSummary(rows) {
+    const tr = $('#recent-sum');
+    const chron = rows.slice().reverse();
+    const cell = (main, sub, tone) => {
+      const td = document.createElement('td');
+      if (sub) { const k = document.createElement('span'); k.className = 'k'; k.textContent = sub; td.append(k); }
+      const v = document.createElement('span'); v.textContent = main; td.append(v);
+      if (ok(tone)) td.classList.add(tone > 0 ? 'up' : tone < 0 ? 'down' : 'flat');
+      return td;
+    };
+    if (!chron.length) { tr.replaceChildren(); return; }
+    const first = chron[0], last = chron[chron.length - 1];
+    // ฐานเทียบ: วันก่อนเริ่มช่วง ถ้ามี ไม่อย่างนั้นใช้วันแรกของช่วง
+    const all = state.daily.filter((r) => r.total != null);
+    const i0 = all.findIndex((r) => r.day === first.day);
+    const base = i0 > 0 ? all[i0 - 1] : first;
+    const diff = (k) => ok(last[k]) && ok(base[k]) && last !== base ? last[k] - base[k] : null;
+    const sum = (k) => { let t = 0, n = 0; chron.forEach((r) => { if (ok(r[k])) { t += r[k]; n++; } }); return n ? t : null; };
+    const pts = (v) => ok(v) ? (v > 0 ? '+' : '') + (v * 100).toFixed(1) + ' จุด' : '—';
+    const dTot = diff('total');
+    const fgs = chron.map((r) => r.fg).filter(ok);
+    const label = document.createElement('td');
+    const k = document.createElement('span'); k.className = 'k';
+    k.textContent = dayFmt(parseDay(base.day)) + ' → ' + dayFmt(parseDay(last.day));
+    label.append(k, document.createTextNode('ช่วงนี้'));
+    tr.replaceChildren(
+      label,
+      cell(FMT.susd(dTot) + (ok(dTot) && base.total ? ' (' + FMT.spct(last.total / base.total - 1) + ')' : ''), 'เปลี่ยน', dTot),
+      cell(FMT.susd(diff('totalWithDiv')), 'เปลี่ยน', diff('totalWithDiv')),
+      cell(pts(diff('pct')), 'เปลี่ยน', diff('pct')),
+      cell(pts(diff('totalPct')), 'เปลี่ยน', diff('totalPct')),
+      cell(FMT.susd(diff('stock')), 'เปลี่ยน', diff('stock')),
+      cell(FMT.usd(sum('sales')), 'รวม'),
+      cell(FMT.susd(sum('realized')), 'รวม', sum('realized')),
+      cell(FMT.susd2(sum('futValue')), 'รวม', sum('futValue')),
+      cell(fgs.length ? f0(d3.mean(fgs)) : '—', 'เฉลี่ย')
+    );
+  }
+
   function renderTable(inRangeRows, days) {
     const tb = $('#recent-body');
     const rows = inRangeRows.filter((r) => r.total != null).reverse();
+    renderTableSummary(rows);
     $('#recent-dek').textContent = (days ? rows.length + ' วันล่าสุด' : 'ทั้งหมด ' + rows.length + ' วัน') + ' · เรียงจากวันล่าสุด';
     const cols = [['date', 'text'], ['total', 'usd'], ['totalWithDiv', 'usd'], ['pct', 'pct'], ['totalPct', 'pct'], ['stock', 'usd'], ['sales', 'usd'], ['realized', 'susd'], ['futValue', 'susd2'], ['fg', 'int']];
     tb.replaceChildren(...rows.map((r) => {
