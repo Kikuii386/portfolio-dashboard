@@ -101,7 +101,11 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .cmp th:first-child,.cmp td:first-child{text-align:left;color:var(--muted);font-size:var(--s-cap)}
 .cmp thead th{font-size:var(--s-cap);color:var(--muted);font-weight:500;border-bottom:1px solid var(--rule)}
 .cmp td{font-family:var(--serif);font-size:16px}
-.tablewrap{overflow-x:auto;margin-top:14px}
+.tablewrap{overflow:auto;margin-top:14px;max-height:560px}
+.recent thead th{position:sticky;top:0;background:var(--bg);z-index:1}
+.sec.zoom .tablewrap{flex:1 1 auto;min-height:0;max-height:none;margin-top:18px}
+.sec.zoom .recent{font-size:15px}
+.sec.zoom .recent th,.sec.zoom .recent td{padding:10px 14px}
 .recent{font-size:13px}
 .recent th,.recent td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 .recent th:first-child,.recent td:first-child{text-align:left;padding-left:0}
@@ -271,8 +275,24 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
       <div class="chart" id="chart-futures"></div>
     </section>
 
-    <section class="sec">
-      <h2>14 วันล่าสุด</h2>
+    <section class="sec zoomable" id="recent">
+      <div class="sec-h">
+        <div>
+          <h2>รายละเอียดรายวัน</h2>
+          <p class="dek" id="recent-dek">14 วันล่าสุด · เรียงจากวันล่าสุด</p>
+        </div>
+        <div class="tools">
+          <div class="range" role="group" aria-label="ช่วงเวลาของตารางรายวัน">
+            <button type="button" data-range="7" aria-pressed="false">1W</button>
+            <button type="button" data-range="14" aria-pressed="true">2W</button>
+            <button type="button" data-range="30" aria-pressed="false">1M</button>
+            <button type="button" data-range="90" aria-pressed="false">3M</button>
+            <button type="button" data-range="180" aria-pressed="false">6M</button>
+            <button type="button" data-range="365" aria-pressed="false">1Y</button>
+            <button type="button" data-range="0" aria-pressed="false">ALL</button>
+          </div>
+        </div>
+      </div>
       <div class="tablewrap">
         <table class="recent">
           <thead><tr>
@@ -631,19 +651,20 @@ const CONFIG = {
   }
 
   /* ---------- render ---------- */
-  const CHARTS = ['trends', 'pct', 'freeopen', 'flow', 'futures'];
+  const CHARTS = ['trends', 'pct', 'freeopen', 'flow', 'futures', 'recent'];
   const state = {daily: null, latest: null, monthly: null, ranges: {}};
   CHARTS.forEach((c) => { state.ranges[c] = 0; });
+  state.ranges.recent = 14;   // ตารางรายวัน: ค่าเริ่มต้น 2 สัปดาห์
   try {
     const saved = JSON.parse(localStorage.getItem('fundDash:ranges') || '{}');
-    CHARTS.forEach((c) => { if ([0, 7, 30, 90, 180, 365].includes(saved[c])) state.ranges[c] = saved[c]; });
+    CHARTS.forEach((c) => { if ([0, 7, 14, 30, 90, 180, 365].includes(saved[c])) state.ranges[c] = saved[c]; });
   } catch (e) {}
   const $ = (s) => document.querySelector(s);
 
   function inRange(rows, days) {
     if (!days || !rows.length) return rows;
     const last = parseDay(rows[rows.length - 1].day);
-    const cut = d3.utcFormat('%Y-%m-%d')(d3.utcDay.offset(last, -days));
+    const cut = d3.utcFormat('%Y-%m-%d')(d3.utcDay.offset(last, -(days - 1)));
     return rows.filter((r) => r.day >= cut);
   }
 
@@ -704,6 +725,8 @@ const CONFIG = {
     }
   };
 
+  DRAW.recent = (rows, days) => renderTable(rows, days);
+
   function renderChart(id) {
     if (!state.daily || !DRAW[id]) return;
     const days = state.ranges[id];
@@ -711,9 +734,10 @@ const CONFIG = {
   }
   function renderCharts() { CHARTS.forEach(renderChart); }
 
-  function renderTable() {
+  function renderTable(inRangeRows, days) {
     const tb = $('#recent-body');
-    const rows = state.daily.filter((r) => r.total != null).slice(-14).reverse();
+    const rows = inRangeRows.filter((r) => r.total != null).reverse();
+    $('#recent-dek').textContent = (days ? rows.length + ' วันล่าสุด' : 'ทั้งหมด ' + rows.length + ' วัน') + ' · เรียงจากวันล่าสุด';
     const cols = [['date', 'text'], ['total', 'usd'], ['totalWithDiv', 'usd'], ['pct', 'pct'], ['totalPct', 'pct'], ['stock', 'usd'], ['sales', 'usd'], ['realized', 'susd'], ['futValue', 'susd2'], ['fg', 'int']];
     tb.replaceChildren(...rows.map((r) => {
       const tr = document.createElement('tr');
@@ -736,7 +760,6 @@ const CONFIG = {
     $('#content').hidden = false;
     renderFigures();
     renderCharts();
-    renderTable();
     $('#status').textContent = sourceLabel + ' · โหลดเมื่อ ' + new Date(at || Date.now()).toLocaleString('th-TH', {dateStyle: 'medium', timeStyle: 'short'});
   }
 
