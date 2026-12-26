@@ -81,6 +81,10 @@ h2{font-family:var(--serif);font-weight:400;font-size:var(--s-head);margin:0}
 .sec.zoom .tip .d{margin-bottom:4px}
 body.zoomed{overflow:hidden}
 @media (max-width: 480px){ .sec.zoom{padding:18px 16px} }
+/* ตารางรายวัน: หัวคอลัมน์และแถวสรุปขึ้นบรรทัดใหม่ได้ ไม่ถูกตัด */
+.recent thead tr:first-child th{white-space:normal;overflow:visible;vertical-align:bottom;line-height:1.3}
+.recent tr.sum td{white-space:normal;overflow:visible}
+.recent th:last-child,.recent td:last-child{padding-right:6px}
 
 .chart{position:relative;margin-top:14px;min-height:260px}
 .chart svg{display:block}
@@ -101,7 +105,11 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .cmp th:first-child,.cmp td:first-child{text-align:left;color:var(--muted);font-size:var(--s-cap)}
 .cmp thead th{font-size:var(--s-cap);color:var(--muted);font-weight:500;border-bottom:1px solid var(--rule)}
 .cmp td{font-family:var(--serif);font-size:16px}
-.tablewrap{overflow:auto;margin-top:14px;max-height:560px}
+.tablewrap{overflow:auto;margin-top:14px;height:560px}
+/* ตารางรายวัน: ความกว้างคอลัมน์และความสูงคงที่ ไม่ขยับเมื่อเปลี่ยน TF */
+.recent{table-layout:fixed;min-width:980px}
+.recent td,.recent th{overflow:hidden;text-overflow:ellipsis}
+.recent tr.sum td{white-space:normal;vertical-align:bottom}
 .recent thead{position:sticky;top:0;background:var(--bg);z-index:1}
 .recent{border-collapse:separate;border-spacing:0}
 .recent thead th,.recent thead td{background:var(--bg)}
@@ -109,7 +117,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .recent tr.sum td{font-family:var(--serif);font-size:1.05em;border-bottom:1px solid var(--rule);white-space:nowrap}
 .recent tr.sum td:first-child{font-family:var(--sans);font-weight:500;font-size:inherit}
 .recent tr.sum .k{display:block;font-family:var(--sans);font-size:11px;color:var(--muted);font-weight:400;line-height:1.2}
-.sec.zoom .tablewrap{flex:1 1 auto;min-height:0;max-height:none;margin-top:18px}
+.sec.zoom .tablewrap{flex:1 1 auto;min-height:0;height:auto;max-height:none;margin-top:18px}
 .sec.zoom .recent{font-size:15px}
 .sec.zoom .recent th,.sec.zoom .recent td{padding:10px 14px}
 .recent{font-size:13px}
@@ -301,6 +309,10 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
       </div>
       <div class="tablewrap">
         <table class="recent">
+          <colgroup>
+            <col style="width:12%"><col style="width:11%"><col style="width:12%"><col style="width:10%"><col style="width:10%">
+            <col style="width:10%"><col style="width:9%"><col style="width:9%"><col style="width:10%"><col style="width:7%">
+          </colgroup>
           <thead><tr>
             <th>วันที่</th><th>มูลค่ารวม</th><th>มูลค่ารวม + DIV</th><th>% ไม่รวม DIV</th><th>% รวม DIV</th><th>Stock value</th><th>ยอดขาย</th><th>กำไรขาย</th><th>Future Net</th><th>F&amp;G</th>
           </tr>
@@ -767,7 +779,8 @@ const CONFIG = {
     const fgs = chron.map((r) => r.fg).filter(ok);
     const label = document.createElement('td');
     const k = document.createElement('span'); k.className = 'k';
-    k.textContent = dayFmt(parseDay(base.day)) + ' → ' + dayFmt(parseDay(last.day));
+    const shortDay = d3.utcFormat('%-d %b %y');
+    k.textContent = shortDay(parseDay(base.day)) + ' → ' + shortDay(parseDay(last.day));
     label.append(k, document.createTextNode('ช่วงนี้'));
     tr.replaceChildren(
       label,
