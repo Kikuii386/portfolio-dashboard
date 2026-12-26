@@ -243,12 +243,12 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
       <section class="sec zoomable" id="flow">
         <div class="sec-h">
           <div>
-            <h2>ยอดซื้อและขาย</h2>
-            <p class="dek">รายวันเมื่อเลือก 1W–3M · รายเดือนเมื่อเลือก 6M ขึ้นไป</p>
+            <h2>กำไร/ขาดทุนจากการขาย</h2>
+            <p class="dek">ช่วงที่เลือก: ยอดขาย <span class="fill num" id="flow-sales">—</span> · กำไร <span class="fill num" id="flow-profit">—</span> (<span class="fill num" id="flow-pct">—</span>)</p>
           </div>
           <div class="tools"></div>
         </div>
-        <div class="legend" style="margin-top:6px"><span><i class="sw" style="background:var(--c1)"></i>BUY</span><span><i class="sw" style="background:var(--c0)"></i>SELL</span></div>
+        <div class="legend" style="margin-top:6px"><span><i class="sw" style="background:var(--good)"></i>กำไร</span><span><i class="sw" style="background:var(--bad)"></i>ขาดทุน</span><span>· รายวันเมื่อเลือก 1W–3M · รายเดือนเมื่อเลือก 6M ขึ้นไป</span></div>
         <div class="chart" id="chart-flow"></div>
       </section>
     </div>
@@ -269,7 +269,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
       <div class="tablewrap">
         <table class="recent">
           <thead><tr>
-            <th>วันที่</th><th>มูลค่ารวม</th><th>มูลค่ารวม + DIV</th><th>% ไม่รวม DIV</th><th>% รวม DIV</th><th>Stock value</th><th>BUY</th><th>SELL</th><th>Future Net</th><th>F&amp;G</th>
+            <th>วันที่</th><th>มูลค่ารวม</th><th>มูลค่ารวม + DIV</th><th>% ไม่รวม DIV</th><th>% รวม DIV</th><th>Stock value</th><th>ยอดขาย</th><th>กำไรขาย</th><th>Future Net</th><th>F&amp;G</th>
           </tr></thead>
           <tbody id="recent-body"></tbody>
         </table>
@@ -291,8 +291,8 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
         <li>ผลตอบแทนรวม = (มูลค่ารวม + ปันผลที่จ่ายแล้ว) ÷ เงินลงทุนทุกกองทุน − 1</li>
         <li>ไม่รวมปันผล = คอลัมน์ % ในชีต = มูลค่ารวม ÷ เงินลงทุนทุกกองทุน − 1</li>
         <li>FREE STOCK = เหรียญส่วนที่ได้ทุนคืนแล้ว · OPEN STOCK = ไม้ที่ยังเปิดอยู่ · สัดส่วน = มูลค่าของกลุ่มนั้น ÷ (มูลค่า FREE + OPEN)</li>
-        <li>ยอดซื้อ/ขายรายเดือน = ผลรวมคอลัมน์ BUY และ SELL ของทุกวันในเดือนนั้น</li>
-        <li>Future trading = คอลัมน์ FUTURE TRADING ในชีต · Balance = ยอดคงเหลือ · Future value = คอลัมน์ VALUE ของวันนั้น · กราฟเริ่มจากวันแรกที่มี Balance</li>
+        <li>กำไรขาย = ยอดขาย − จำนวน × ราคาทุน ของทุกเหรียญที่ขายในวันนั้น จากคอลัมน์ REALIZED (COST, PROFIT) ใน OVERVIEW ALLTIME ซึ่งดึงจากไฟล์ ALL TRADE SUMMARY · ยอดขาย = คอลัมน์ SELL · ยังไม่หักค่าธรรมเนียม · มีข้อมูลตั้งแต่ ม.ค. 2025 · กำไร % = กำไร ÷ ต้นทุน</li>
+        <li>Future trading = คอลัมน์ FUTURE TRADING ในชีต · Balance = ยอดคงเหลือ · Future Net = คอลัมน์ VALUE ของวันนั้น · กราฟเริ่มจากวันแรกที่มี Balance</li>
         <li>ที่มา: ชีต ALL FUNDS OVERVIEW แท็บ OVERVIEW ALLTIME · แสดงตั้งแต่ <span id="start-label"></span></li>
       </ul>
     </details>
@@ -379,7 +379,7 @@ const CONFIG = {
   // คอลัมน์ต่อจาก DATE ตามลำดับในแท็บ OVERVIEW ALLTIME (B–V)
   const POS = ['date', 'investment', 'stock', 'cash', 'dividends', 'total', 'pct', 'fg', null,
     'freeInv', 'freeVal', 'freePct', null, 'openInv', 'openVal', 'openPct', 'openTrades', 'rug', null, 'buy', 'sell',
-    null, 'futValue', 'futBalance'];
+    null, 'futValue', 'futBalance', null, 'cost', 'realized'];
 
   function toRows(table) {
     let dateCol = -1;
@@ -405,6 +405,8 @@ const CONFIG = {
 
   function finish(out) {
     out.sort((a, b) => a.day < b.day ? -1 : 1);
+    // ยอดขาย = คอลัมน์ SELL (ตรงกับยอดขายใน SALES LOG)
+    out.forEach((r) => { if (r.sales === undefined) r.sales = ok(r.sell) ? r.sell : null; });
     // บัญชี Futures: ก่อนวันแรกที่มี balance ถือว่ายังไม่มีข้อมูล
     const futStart = out.findIndex((r) => ok(r.futBalance) && r.futBalance !== 0);
     out.forEach((r, i) => {
@@ -461,8 +463,10 @@ const CONFIG = {
     const m = new Map();
     for (const r of daily) {
       const k = r.day.slice(0, 7);
-      const o = m.get(k) || {month: k, buy: 0, sell: 0};
-      o.buy += r.buy || 0; o.sell += r.sell || 0;
+      const o = m.get(k) || {month: k, sales: null, cost: null, realized: null};
+      if (ok(r.sales)) o.sales = (o.sales || 0) + r.sales;
+      if (ok(r.cost)) o.cost = (o.cost || 0) + r.cost;
+      if (ok(r.realized)) o.realized = (o.realized || 0) + r.realized;
       m.set(k, o);
     }
     return [...m.values()];
@@ -575,8 +579,11 @@ const CONFIG = {
     if (!rows.length) { emptyMsg(el, 'ยังไม่มีข้อมูล'); return; }
     const W = Math.max(260, el.clientWidth), H = zoomH(el, 260), top = 12, bot = 28, mr = 4;
     const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', o.label);
-    const max = d3.max(rows, (r) => d3.max(series, (s) => r[s.key] || 0)) || 1;
-    const y = d3.scaleLinear().domain([0, max]).nice(4).range([H - bot, top]);
+    let lo = d3.min(rows, (r) => d3.min(series, (s) => r[s.key] || 0)) || 0;
+    let hi = d3.max(rows, (r) => d3.max(series, (s) => r[s.key] || 0)) || 0;
+    lo = Math.min(0, lo); hi = Math.max(0, hi);
+    if (lo === hi) hi = 1;
+    const y = d3.scaleLinear().domain([lo, hi]).nice(4).range([H - bot, top]);
     const yt = y.ticks(4);
     const ml = textWidth(svg, 'axis', yt.map(o.fmtY)) + 10;
     const K = o.key || 'month';
@@ -598,9 +605,10 @@ const CONFIG = {
     series.forEach((s) => {
       svg.append('g').selectAll('rect').data(rows).join('rect')
         .attr('x', (r) => x0(r[K]) + x1(s.key)).attr('width', x1.bandwidth())
-        .attr('y', (r) => y(r[s.key] || 0)).attr('height', (r) => Math.max(0, y(0) - y(r[s.key] || 0)))
-        .style('fill', s.color);
+        .attr('y', (r) => y(Math.max(0, r[s.key] || 0))).attr('height', (r) => Math.abs(y(0) - y(r[s.key] || 0)))
+        .style('fill', (r) => s.colorFn ? s.colorFn(r) : s.color);
     });
+    if (lo < 0) svg.append('line').attr('class', 'refl').attr('x1', ml).attr('x2', W - mr).attr('y1', y(0)).attr('y2', y(0));
     const tip = d3.select(el).append('div').attr('class', 'tip');
     svg.append('g').selectAll('rect').data(rows).join('rect')
       .attr('x', (r) => x0(r[K]) - x0.step() * x0.paddingInner() / 2).attr('width', x0.step())
@@ -608,7 +616,8 @@ const CONFIG = {
       .on('pointerenter pointermove', (ev, r) => {
         tip.selectAll('*').remove();
         tip.append('div').attr('class', 'd').text(tf(pm(r[K])));
-        series.forEach((s) => { const row = tip.append('div'); row.append('span').text(s.label + ' '); row.append('b').text(o.fmtTip(r[s.key])); });
+        const lines = o.tipRows ? o.tipRows(r) : series.map((s) => [s.label, o.fmtTip(r[s.key])]);
+        lines.forEach(([l, v]) => { const row = tip.append('div'); row.append('span').text(l + ' '); row.append('b').text(v); });
         placeTip(tip, x0(r[K]) + x0.bandwidth() / 2, W);
       })
       .on('pointerleave', () => tip.style('opacity', 0));
@@ -654,33 +663,40 @@ const CONFIG = {
     ], {fmtY: FMT.usdS, fmtTip: FMT.usd, label: 'กราฟเส้นมูลค่า FREE STOCK เทียบ OPEN STOCK รายวัน'});
     lineChart($('#chart-futures'), rows.filter((r) => ok(r.futBalance)), [
       {key: 'futBalance', label: 'Balance', color: 'var(--c0)', main: true}
-    ], {fmtY: FMT.usdS, fmtTip: FMT.usd2, extra: [{key: 'futValue', label: 'Value วันนั้น', fmt: FMT.susd2}],
+    ], {fmtY: FMT.usdS, fmtTip: FMT.usd2, extra: [{key: 'futValue', label: 'Net วันนั้น', fmt: FMT.susd2}],
         label: 'กราฟเส้นยอดคงเหลือบัญชี Future trading รายวัน'});
-    const flowSeries = [
-      {key: 'buy', label: 'BUY', color: 'var(--c1)'},
-      {key: 'sell', label: 'SELL', color: 'var(--c0)'}
-    ];
+    // กำไร/ขาดทุนจากการขาย (จาก ALL TRADE SUMMARY)
+    const plSeries = [{key: 'realized', label: 'กำไร', colorFn: (r) => (r.realized || 0) < 0 ? 'var(--bad)' : 'var(--good)'}];
+    const plTip = (r) => [['ยอดขาย', FMT.usd(r.sales)], ['ต้นทุน', FMT.usd(r.cost)], ['กำไร', FMT.susd(r.realized)],
+      ['กำไร %', ok(r.realized) && r.cost ? FMT.spct(r.realized / r.cost) : '—']];
     if (state.range && state.range <= 90) {
-      barChart($('#chart-flow'), rows.map((r) => ({day: r.day, buy: r.buy || 0, sell: r.sell || 0})), flowSeries,
+      barChart($('#chart-flow'), rows.map((r) => ({day: r.day, sales: r.sales, cost: r.cost, realized: r.realized})), plSeries,
         {key: 'day', parse: parseDay, tickFmt: d3.utcFormat('%-d %b'), tipFmt: d3.utcFormat('%-d %b %Y'),
-         fmtY: FMT.usdS, fmtTip: FMT.usd, label: 'กราฟแท่งยอดซื้อและขายรายวัน'});
+         fmtY: FMT.usdS, tipRows: plTip, label: 'กราฟแท่งกำไรขาดทุนจากการขายรายวัน'});
     } else {
       const from = state.range && rows.length ? rows[0].day.slice(0, 7) : '';
-      barChart($('#chart-flow'), state.monthly.filter((m) => m.month >= from), flowSeries,
-        {fmtY: FMT.usdS, fmtTip: FMT.usd, label: 'กราฟแท่งยอดซื้อและขายรายเดือน'});
+      barChart($('#chart-flow'), state.monthly.filter((m) => m.month >= from && ok(m.sales)), plSeries,
+        {fmtY: FMT.usdS, tipRows: plTip, label: 'กราฟแท่งกำไรขาดทุนจากการขายรายเดือน'});
     }
+    // ยอดรวมของช่วงที่เลือก
+    let ts = 0, tc = 0, tp = 0, n = 0;
+    rows.forEach((r) => { if (ok(r.sales)) { ts += r.sales; n++; } if (ok(r.cost)) tc += r.cost; if (ok(r.realized)) tp += r.realized; });
+    const setStat = (id, txt, v) => { const e = $(id); e.textContent = txt; e.classList.toggle('up', ok(v) && v > 0); e.classList.toggle('down', ok(v) && v < 0); };
+    setStat('#flow-sales', n ? FMT.usd(ts) : '—');
+    setStat('#flow-profit', n ? FMT.susd(tp) : '—', n ? tp : null);
+    setStat('#flow-pct', n && tc ? FMT.spct(tp / tc) : '—', n && tc ? tp / tc : null);
   }
 
   function renderTable() {
     const tb = $('#recent-body');
     const rows = state.daily.filter((r) => r.total != null).slice(-14).reverse();
-    const cols = [['date', 'text'], ['total', 'usd'], ['totalWithDiv', 'usd'], ['pct', 'pct'], ['totalPct', 'pct'], ['stock', 'usd'], ['buy', 'usd'], ['sell', 'usd'], ['futValue', 'susd2'], ['fg', 'int']];
+    const cols = [['date', 'text'], ['total', 'usd'], ['totalWithDiv', 'usd'], ['pct', 'pct'], ['totalPct', 'pct'], ['stock', 'usd'], ['sales', 'usd'], ['realized', 'susd'], ['futValue', 'susd2'], ['fg', 'int']];
     tb.replaceChildren(...rows.map((r) => {
       const tr = document.createElement('tr');
       cols.forEach(([k, f]) => {
         const td = document.createElement('td');
         td.textContent = FMT[f](r[k]);
-        if ((k === 'pct' || k === 'totalPct' || k === 'futValue') && ok(r[k])) td.className = r[k] < 0 ? 'down' : (r[k] > 0 ? 'up' : '');
+        if ((k === 'pct' || k === 'totalPct' || k === 'futValue' || k === 'realized') && ok(r[k])) td.className = r[k] < 0 ? 'down' : (r[k] > 0 ? 'up' : '');
         tr.append(td);
       });
       return tr;
